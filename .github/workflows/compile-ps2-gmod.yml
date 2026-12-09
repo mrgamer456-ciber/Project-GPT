@@ -1,0 +1,66 @@
+name: Compilar PS2-GMOD ELF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Instalar ambiente PS2DEV oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PS2DEV=/opt/ps2dev
+          sudo mkdir -p "$PS2DEV"
+          sudo chown "$USER":"$USER" "$PS2DEV"
+          curl -fL --retry 3 -o /tmp/ps2dev.tar.gz https://github.com/ps2dev/ps2dev/releases/download/latest/ps2dev-ubuntu-latest.tar.gz
+          tar -xzf /tmp/ps2dev.tar.gz --strip-components 1 -C "$PS2DEV"
+          {
+            echo "PS2DEV=$PS2DEV"
+            echo "PS2SDK=$PS2DEV/ps2sdk"
+            echo "GSKIT=$PS2DEV/gsKit"
+            echo "$PS2DEV/bin"
+            echo "$PS2DEV/ee/bin"
+            echo "$PS2DEV/iop/bin"
+            echo "$PS2DEV/dvp/bin"
+            echo "$PS2DEV/ps2sdk/bin"
+          } >> "$GITHUB_ENV"
+          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/ps2sdk/ports|$PS2DEV/ps2sdk/ports|g" "$PS2DEV"/ps2sdk/ports/lib/pkgconfig/*.pc || true
+          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/gsKit|$PS2DEV/gsKit|g" "$PS2DEV"/gsKit/lib/pkgconfig/*.pc || true
+
+      - name: Verificar compiladores
+        shell: bash
+        run: |
+          set -e
+          command -v mips64r5900el-ps2-elf-gcc
+          command -v dvp-as
+          command -v bin2c
+          test -f "$PS2SDK/samples/Makefile.pref"
+          test -f "$GSKIT/lib/libgskit.a"
+
+      - name: Compilar ELF
+        shell: bash
+        working-directory: ps2-gmod/PS2-GMOD-main
+        run: |
+          set -euo pipefail
+          chmod +x build.sh
+          bash build.sh clean
+          bash build.sh elf
+          test -s build/ps2mod.elf
+          file build/ps2mod.elf
+          ls -lh build/ps2mod.elf
+
+      - name: Publicar ELF compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS2-GMOD-ELF
+          path: ps2-gmod/PS2-GMOD-main/build/ps2mod.elf
+          if-no-files-found: error
+          retention-days: 14
