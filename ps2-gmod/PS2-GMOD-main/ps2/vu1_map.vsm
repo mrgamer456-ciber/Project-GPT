@@ -1,0 +1,221 @@
+; VU1 microprogram for the map's world geometry (ps2/gu.c, vu_draw_map).
+;
+; The EE copies each triangle's three raw PmapVertex records (16 bytes: u16 u,v; u32 colour;
+; s16 x,y,z,pad) into VU memory with UNPACK V4-16, which turns every record into two qwords of
+; sign-extended integers:   A = (u, v, colour low half, colour high half)   B = (x, y, z, pad)
+; This program transforms, projects and fogs them, unpacks the colour bytes, culls back faces
+; (by setting ADC on a triangle's last vertex, so the GS doesn't draw it) and kicks the result
+; to the GS as one PACKED GIF packet of ST / RGBAQ / XYZF2 per vertex.
+;
+; Memory, relative to TOP (double-buffered by the VIF):
+;   0-3  M: model -> screen, rows for x, y, z, w (row-vector convention, 1/32768 folded in). Its
+;        third column is the constant Z numerator, so x,y,z / w come out as GS x, y, Z directly.
+;   4    (u scale, v scale, 0, 2048)        uv' = uv * scale + offset; 2048 * 16 = ADC bit
+;   5    (u offset, v offset, 1, 0.5)
+;   6    (fog a, fog b, 255, cull sign)     fog = clamp(a + b * w, 0, 1) * 255; cull sign +-1, 0 = off
+;   7    (1/256, 256, 65536, colour scale)  colour scale: 1, or 0.5 when the colours aren't doubled
+;   8    GIF tag (PACKED, ST RGBAQ XYZF2, PRIM set, NLOOP = vertices)
+;   9    x: triangle count
+;   10   output: the GIF tag, then 9 qwords per triangle (up to 33 triangles)
+;   308  input, 6 qwords per triangle. It sits after the output so that the VIF's next upload into
+;        this buffer never touches output the GIF may still be reading.
+
+        .vu
+        .align 4
+        .global vu1_map_start
+        .global vu1_map_end
+vu1_map_start:
+        NOP                             xtop VI02
+        NOP                             NOP
+        NOP                             lq VF01,0(VI02)
+        NOP                             lq VF02,1(VI02)
+        NOP                             lq VF03,2(VI02)
+        NOP                             lq VF04,3(VI02)
+        NOP                             lq VF05,4(VI02)
+        NOP                             lq VF06,5(VI02)
+        NOP                             lq VF07,6(VI02)
+        NOP                             lq VF08,7(VI02)
+        NOP                             lq VF29,8(VI02)
+        NOP                             ilw.x VI05,9(VI02)
+        NOP                             iaddiu VI06,VI02,10
+        sub.xyzw VF13,VF13,VF13         iaddiu VI03,VI02,308
+        NOP                             NOP
+        addw.xyzw VF14,VF13,VF00w       NOP
+        NOP                             NOP
+        NOP                             sq VF29,0(VI06)
+        NOP                             iaddiu VI04,VI06,1
+
+triangle:
+; ---- vertex 0 -> screen position in VF16
+        NOP                             lq VF10,0(VI03)
+        NOP                             lq VF11,1(VI03)
+        itof0.xyzw VF10,VF10            NOP
+        itof0.xyzw VF11,VF11            NOP
+        sub.xyzw VF12,VF13,VF10         NOP
+        max.xyzw VF12,VF12,VF13         NOP
+        mini.xyzw VF12,VF12,VF14        NOP
+        mulz.xyzw VF12,VF12,VF08z       NOP
+        add.xyzw VF10,VF10,VF12         NOP
+        mulax.xyzw ACC,VF01,VF11x       NOP
+        madday.xyzw ACC,VF02,VF11y      NOP
+        maddaz.xyzw ACC,VF03,VF11z      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        mulx.zw VF20,VF10,VF08x         NOP
+        ftoi0.zw VF20,VF20              NOP
+        itof0.zw VF20,VF20              NOP
+        muly.zw VF21,VF20,VF08y         NOP
+        sub.zw VF21,VF10,VF21           NOP
+        addz.x VF22,VF13,VF21z          NOP
+        addz.y VF22,VF13,VF20z          NOP
+        addw.z VF22,VF13,VF21w          NOP
+        addw.w VF22,VF13,VF20w          NOP
+        mulw.xyz VF22,VF22,VF08w        NOP
+        add.w VF22,VF22,VF14            NOP
+        mulw.w VF22,VF22,VF06w          NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        NOP                             waitq
+        mulq.xyz VF16,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF16,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,0(VI04)
+        NOP                             sq VF22,1(VI04)
+
+; ---- vertex 1 -> VF26
+        NOP                             lq VF10,2(VI03)
+        NOP                             lq VF11,3(VI03)
+        itof0.xyzw VF10,VF10            NOP
+        itof0.xyzw VF11,VF11            NOP
+        sub.xyzw VF12,VF13,VF10         NOP
+        max.xyzw VF12,VF12,VF13         NOP
+        mini.xyzw VF12,VF12,VF14        NOP
+        mulz.xyzw VF12,VF12,VF08z       NOP
+        add.xyzw VF10,VF10,VF12         NOP
+        mulax.xyzw ACC,VF01,VF11x       NOP
+        madday.xyzw ACC,VF02,VF11y      NOP
+        maddaz.xyzw ACC,VF03,VF11z      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        mulx.zw VF20,VF10,VF08x         NOP
+        ftoi0.zw VF20,VF20              NOP
+        itof0.zw VF20,VF20              NOP
+        muly.zw VF21,VF20,VF08y         NOP
+        sub.zw VF21,VF10,VF21           NOP
+        addz.x VF22,VF13,VF21z          NOP
+        addz.y VF22,VF13,VF20z          NOP
+        addw.z VF22,VF13,VF21w          NOP
+        addw.w VF22,VF13,VF20w          NOP
+        mulw.xyz VF22,VF22,VF08w        NOP
+        add.w VF22,VF22,VF14            NOP
+        mulw.w VF22,VF22,VF06w          NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        NOP                             waitq
+        mulq.xyz VF26,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF26,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,3(VI04)
+        NOP                             sq VF22,4(VI04)
+
+; ---- vertex 2 -> VF27
+        NOP                             lq VF10,4(VI03)
+        NOP                             lq VF11,5(VI03)
+        itof0.xyzw VF10,VF10            NOP
+        itof0.xyzw VF11,VF11            NOP
+        sub.xyzw VF12,VF13,VF10         NOP
+        max.xyzw VF12,VF12,VF13         NOP
+        mini.xyzw VF12,VF12,VF14        NOP
+        mulz.xyzw VF12,VF12,VF08z       NOP
+        add.xyzw VF10,VF10,VF12         NOP
+        mulax.xyzw ACC,VF01,VF11x       NOP
+        madday.xyzw ACC,VF02,VF11y      NOP
+        maddaz.xyzw ACC,VF03,VF11z      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        mulx.zw VF20,VF10,VF08x         NOP
+        ftoi0.zw VF20,VF20              NOP
+        itof0.zw VF20,VF20              NOP
+        muly.zw VF21,VF20,VF08y         NOP
+        sub.zw VF21,VF10,VF21           NOP
+        addz.x VF22,VF13,VF21z          NOP
+        addz.y VF22,VF13,VF20z          NOP
+        addw.z VF22,VF13,VF21w          NOP
+        addw.w VF22,VF13,VF20w          NOP
+        mulw.xyz VF22,VF22,VF08w        NOP
+        add.w VF22,VF22,VF14            NOP
+        mulw.w VF22,VF22,VF06w          NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        NOP                             waitq
+        mulq.xyz VF27,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF27,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,6(VI04)
+        NOP                             sq VF22,7(VI04)
+
+; ---- back-face test: signed screen area * cull sign > 0 sets ADC on the last vertex
+        sub.xyzw VF23,VF26,VF16         NOP
+        sub.xyzw VF24,VF27,VF16         NOP
+        opmula.xyz ACC,VF23,VF24        NOP
+        opmsub.xyz VF28,VF24,VF23       NOP
+        mulw.z VF28,VF28,VF07w          NOP
+        mulz.z VF28,VF28,VF08z          NOP
+        max.z VF28,VF28,VF13            NOP
+        mini.z VF28,VF28,VF14           NOP
+        mulw.z VF28,VF28,VF05w          NOP
+        addz.w VF27,VF27,VF28z          NOP
+        ftoi4.xyzw VF16,VF16            NOP
+        ftoi4.xyzw VF26,VF26            NOP
+        ftoi4.xyzw VF27,VF27            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF16,2(VI04)
+        NOP                             sq VF26,5(VI04)
+        NOP                             sq VF27,8(VI04)
+        NOP                             iaddiu VI03,VI03,6
+        NOP                             iaddiu VI04,VI04,9
+        NOP                             isubiu VI05,VI05,1
+        NOP                             NOP
+        NOP                             ibne VI05,VI00,triangle
+        NOP                             NOP
+
+        NOP                             xgkick VI06
+        NOP[E]                          NOP
+        NOP                             NOP
+        .align 4
+vu1_map_end:

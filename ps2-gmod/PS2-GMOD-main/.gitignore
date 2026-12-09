@@ -1,0 +1,9 @@
+# Build outputs: the ELF, the packed game data (converted from Valve/GMod files, never shared) and disc images
+build/
+*.o
+*.d
+*.elf
+*.iso
+*.PAK
+__pycache__/
+*.pyc

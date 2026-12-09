@@ -1,0 +1,201 @@
+; VU1 microprogram for lit, textured models: props and NPCs (ps2/gu.c, vu_draw_lit).
+; Three identical vertex blocks, then the same back-face test as vu1_map.vsm.
+;
+; The EE copies each triangle's three vertices (PpakVertex / NPC skinned vertex, 32 bytes:
+; float u, v, nx, ny, nz, x, y, z) into VU memory with UNPACK V4-32, two qwords per vertex:
+;   A = (u, v, nx, ny)   B = (nz, x, y, z)
+; This program transforms and projects them, lights them (ambient + the sun, N.L, like the PSP's
+; GE light 0), fogs them, culls back faces (ADC on a triangle's last vertex) and kicks the result
+; to the GS as one PACKED GIF packet of ST / RGBAQ / XYZF2 per vertex.
+;
+; Memory, relative to TOP (double-buffered by the VIF):
+;   0-3  M: model -> screen, rows for x, y, z, w. Its third column is the constant Z numerator.
+;   4    (u scale, v scale, 0, 2048)        2048 * 16 = the ADC bit after ftoi4
+;   5    (u offset, v offset, 1, 0)
+;   6    (fog a, fog b, 255, cull sign)     fog = clamp(a + b * w, 0, 1) * 255; cull sign +-1, 0 = off
+;   7    (colour max, 0, 65536, 0)          127 when colours are halved for the GS, else 255
+;   8    GIF tag (PACKED, ST RGBAQ XYZF2, PRIM set, NLOOP = vertices)
+;   9    x: triangle count
+;   10   (0, 0, Lx, Ly)                     the light direction in model space, lined up with A...
+;   11   (Lz, 0, 0, 0)                      ...and B, so N.L is a multiply and two adds
+;   12   (r, g, b, a) ambient * material, scaled for the GS; a = the vertex alpha
+;   13   (r, g, b, 0) sun * material, scaled for the GS
+;   15   output: the GIF tag, then 9 qwords per triangle (up to 33 triangles)
+;   313  input, 6 qwords per triangle, after the output (see vu1_map.vsm for why)
+
+        .vu
+        .align 4
+        .global vu1_lit_start
+        .global vu1_lit_end
+vu1_lit_start:
+        NOP                             xtop VI02
+        NOP                             NOP
+        NOP                             lq VF01,0(VI02)
+        NOP                             lq VF02,1(VI02)
+        NOP                             lq VF03,2(VI02)
+        NOP                             lq VF04,3(VI02)
+        NOP                             lq VF05,4(VI02)
+        NOP                             lq VF06,5(VI02)
+        NOP                             lq VF07,6(VI02)
+        NOP                             lq VF08,7(VI02)
+        NOP                             lq VF29,8(VI02)
+        NOP                             lq VF09,10(VI02)
+        NOP                             lq VF25,11(VI02)
+        NOP                             lq VF30,12(VI02)
+        NOP                             lq VF31,13(VI02)
+        NOP                             ilw.x VI05,9(VI02)
+        NOP                             iaddiu VI06,VI02,15
+        sub.xyzw VF13,VF13,VF13         iaddiu VI03,VI02,313
+        NOP                             NOP
+        addw.xyzw VF14,VF13,VF00w       NOP
+        NOP                             NOP
+        NOP                             sq VF29,0(VI06)
+        NOP                             iaddiu VI04,VI06,1
+
+triangle:
+; ---- vertex 0 -> screen position in VF16
+        NOP                             lq VF10,0(VI03)
+        NOP                             lq VF11,1(VI03)
+        mulay.xyzw ACC,VF01,VF11y       NOP
+        maddaz.xyzw ACC,VF02,VF11z      NOP
+        maddaw.xyzw ACC,VF03,VF11w      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        mul.xyzw VF12,VF10,VF09         NOP
+        mul.xyzw VF20,VF11,VF25         NOP
+        add.xyzw VF12,VF12,VF20         NOP
+        addz.x VF20,VF12,VF12z          NOP
+        addw.x VF20,VF20,VF12w          NOP
+        max.x VF20,VF20,VF13            NOP
+        mulx.xyzw VF22,VF31,VF20x       NOP
+        add.xyzw VF22,VF22,VF30         NOP
+        minix.xyz VF22,VF22,VF08x       NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        NOP                             waitq
+        mulq.xyz VF16,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF16,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,0(VI04)
+        NOP                             sq VF22,1(VI04)
+
+; ---- vertex 1 -> screen position in VF26
+        NOP                             lq VF10,2(VI03)
+        NOP                             lq VF11,3(VI03)
+        mulay.xyzw ACC,VF01,VF11y       NOP
+        maddaz.xyzw ACC,VF02,VF11z      NOP
+        maddaw.xyzw ACC,VF03,VF11w      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        mul.xyzw VF12,VF10,VF09         NOP
+        mul.xyzw VF20,VF11,VF25         NOP
+        add.xyzw VF12,VF12,VF20         NOP
+        addz.x VF20,VF12,VF12z          NOP
+        addw.x VF20,VF20,VF12w          NOP
+        max.x VF20,VF20,VF13            NOP
+        mulx.xyzw VF22,VF31,VF20x       NOP
+        add.xyzw VF22,VF22,VF30         NOP
+        minix.xyz VF22,VF22,VF08x       NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        NOP                             waitq
+        mulq.xyz VF26,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF26,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,3(VI04)
+        NOP                             sq VF22,4(VI04)
+
+; ---- vertex 2 -> screen position in VF27
+        NOP                             lq VF10,4(VI03)
+        NOP                             lq VF11,5(VI03)
+        mulay.xyzw ACC,VF01,VF11y       NOP
+        maddaz.xyzw ACC,VF02,VF11z      NOP
+        maddaw.xyzw ACC,VF03,VF11w      NOP
+        maddw.xyzw VF15,VF04,VF00w      NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             div Q,VF00w,VF15w
+        mul.xyzw VF17,VF10,VF05         NOP
+        add.xyzw VF17,VF17,VF06         NOP
+        mul.xyzw VF12,VF10,VF09         NOP
+        mul.xyzw VF20,VF11,VF25         NOP
+        add.xyzw VF12,VF12,VF20         NOP
+        addz.x VF20,VF12,VF12z          NOP
+        addw.x VF20,VF20,VF12w          NOP
+        max.x VF20,VF20,VF13            NOP
+        mulx.xyzw VF22,VF31,VF20x       NOP
+        add.xyzw VF22,VF22,VF30         NOP
+        minix.xyz VF22,VF22,VF08x       NOP
+        ftoi0.xyzw VF22,VF22            NOP
+        muly.w VF19,VF15,VF07y          NOP
+        addx.w VF19,VF19,VF07x          NOP
+        max.w VF19,VF19,VF13            NOP
+        mini.w VF19,VF19,VF14           NOP
+        mulz.w VF19,VF19,VF07z          NOP
+        NOP                             waitq
+        mulq.xyz VF27,VF15,Q            NOP
+        mulq.xyz VF18,VF17,Q            NOP
+        add.w VF27,VF13,VF19            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF18,6(VI04)
+        NOP                             sq VF22,7(VI04)
+
+; ---- back-face test: signed screen area * cull sign > 0 sets ADC on the last vertex
+        sub.xyzw VF23,VF26,VF16         NOP
+        sub.xyzw VF24,VF27,VF16         NOP
+        opmula.xyz ACC,VF23,VF24        NOP
+        opmsub.xyz VF28,VF24,VF23       NOP
+        mulw.z VF28,VF28,VF07w          NOP
+        mulz.z VF28,VF28,VF08z          NOP
+        max.z VF28,VF28,VF13            NOP
+        mini.z VF28,VF28,VF14           NOP
+        mulw.z VF28,VF28,VF05w          NOP
+        addz.w VF27,VF27,VF28z          NOP
+        ftoi4.xyzw VF16,VF16            NOP
+        ftoi4.xyzw VF26,VF26            NOP
+        ftoi4.xyzw VF27,VF27            NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             NOP
+        NOP                             sq VF16,2(VI04)
+        NOP                             sq VF26,5(VI04)
+        NOP                             sq VF27,8(VI04)
+        NOP                             iaddiu VI03,VI03,6
+        NOP                             iaddiu VI04,VI04,9
+        NOP                             isubiu VI05,VI05,1
+        NOP                             NOP
+        NOP                             ibne VI05,VI00,triangle
+        NOP                             NOP
+
+        NOP                             xgkick VI06
+        NOP[E]                          NOP
+        NOP                             NOP
+        .align 4
+vu1_lit_end:
