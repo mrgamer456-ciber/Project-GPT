@@ -18,22 +18,20 @@ jobs:
         run: |
           set -euo pipefail
           export PS2DEV=/opt/ps2dev
+          export PS2SDK="$PS2DEV/ps2sdk"
+          export GSKIT="$PS2DEV/gsKit"
           sudo mkdir -p "$PS2DEV"
           sudo chown "$USER":"$USER" "$PS2DEV"
           curl -fL --retry 3 -o /tmp/ps2dev.tar.gz https://github.com/ps2dev/ps2dev/releases/download/latest/ps2dev-ubuntu-latest.tar.gz
           tar -xzf /tmp/ps2dev.tar.gz --strip-components 1 -C "$PS2DEV"
           {
             echo "PS2DEV=$PS2DEV"
-            echo "PS2SDK=$PS2DEV/ps2sdk"
-            echo "GSKIT=$PS2DEV/gsKit"
-            echo "$PS2DEV/bin"
-            echo "$PS2DEV/ee/bin"
-            echo "$PS2DEV/iop/bin"
-            echo "$PS2DEV/dvp/bin"
-            echo "$PS2DEV/ps2sdk/bin"
+            echo "PS2SDK=$PS2SDK"
+            echo "GSKIT=$GSKIT"
+            echo "PATH=$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin:$PS2DEV/dvp/bin:$PS2SDK/bin:$PATH"
           } >> "$GITHUB_ENV"
-          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/ps2sdk/ports|$PS2DEV/ps2sdk/ports|g" "$PS2DEV"/ps2sdk/ports/lib/pkgconfig/*.pc || true
-          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/gsKit|$PS2DEV/gsKit|g" "$PS2DEV"/gsKit/lib/pkgconfig/*.pc || true
+          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/ps2sdk/ports|$PS2SDK/ports|g" "$PS2SDK"/ports/lib/pkgconfig/*.pc || true
+          sed -i "s|/__w/ps2dev/ps2dev/ps2dev/gsKit|$GSKIT|g" "$GSKIT"/lib/pkgconfig/*.pc || true
 
       - name: Verificar compiladores
         shell: bash
