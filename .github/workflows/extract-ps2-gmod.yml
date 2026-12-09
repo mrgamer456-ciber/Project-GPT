@@ -48,9 +48,9 @@ jobs:
       - name: Mostrar estrutura
         run: |
           echo "=== Arquivos do PS2-GMOD ==="
-          find ps2-gmod -maxdepth 5 -type f -printf '%p (%s bytes)\\n' | sort
+          find ps2-gmod -maxdepth 5 -type f -printf '%p (%s bytes)\n' | sort
           echo "=== Arquivos de compilação encontrados ==="
-          find ps2-gmod -type f \\( -iname 'README*' -o -iname 'Makefile' -o -iname 'CMakeLists.txt' -o -iname '*.mk' -o -iname '*.c' -o -iname '*.cpp' -o -iname '*.s' \\) -print | sort
+          find ps2-gmod -type f \( -iname 'README*' -o -iname 'Makefile' -o -iname 'CMakeLists.txt' -o -iname '*.mk' -o -iname '*.c' -o -iname '*.cpp' -o -iname '*.s' \) -print | sort
       - name: Salvar arquivos extraídos no repositório
         run: |
           git config user.name "github-actions[bot]"
