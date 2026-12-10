@@ -99,7 +99,7 @@ function drawCredits() {
 }
 
 // Monta uma malha texturizada usando triangulos e a API 3D do AthenaEnv.
-function makeTexturedSurface(texturePath, quads) {
+function makeTexturedSurface(texturePath, quads, fallbackColor) {
     const positions = [];
     const normals = [];
     const texcoords = [];
@@ -116,7 +116,7 @@ function makeTexturedSurface(texturePath, quads) {
             positions.push(p[0], p[1], p[2], 1.0);
             normals.push(face.normal[0], face.normal[1], face.normal[2], 1.0);
             texcoords.push(uv[order[i]][0], uv[order[i]][1], 1.0, 1.0);
-            colors.push(1.0, 1.0, 1.0, 1.0);
+            colors.push(fallbackColor[0], fallbackColor[1], fallbackColor[2], 1.0);
         }
     }
 
@@ -165,9 +165,9 @@ function startGame() {
             { points: [[-8, 5, -12], [8, 5, -12], [8, 5, 0], [-8, 5, 0]], normal: [0, -1, 0] }
         ];
 
-        wallObject = makeTexturedSurface("DATA/Texturas/wall_paper.bmp", walls);
-        floorObject = makeTexturedSurface("DATA/Texturas/floor_carpet.bmp", floor);
-        ceilingObject = makeTexturedSurface("DATA/Texturas/ceiling_tile.bmp", ceiling);
+        wallObject = makeTexturedSurface("DATA/Texturas/wall_paper.bmp", walls, [0.78, 0.72, 0.43]);
+        floorObject = makeTexturedSurface("DATA/Texturas/floor_carpet.bmp", floor, [0.38, 0.31, 0.20]);
+        ceilingObject = makeTexturedSurface("DATA/Texturas/ceiling_tile.bmp", ceiling, [0.75, 0.72, 0.57]);
 
         gameStarted = true;
         page = "game";
