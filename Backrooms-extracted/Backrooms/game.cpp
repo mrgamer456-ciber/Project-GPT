@@ -192,7 +192,7 @@ static void draw_column(float x1,float x2,float top,float bottom,float texU,floa
     }
 }
 static float ray_distance(float angle,float *hitX,float *hitY){
-    float rx=cosf(angle),ry=sinf(angle);
+    float rx=sinf(angle),ry=cosf(angle);
     int mx=(int)px,my=(int)py;
     float ddx=fabsf(1.0f/(rx==0?0.0001f:rx));
     float ddy=fabsf(1.0f/(ry==0?0.0001f:ry));
