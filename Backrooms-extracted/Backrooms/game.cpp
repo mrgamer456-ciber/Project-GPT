@@ -15,7 +15,7 @@
 #define PAD_R1 0x0800
 #endif
 
-static GSTEXTURE wallTex, floorTex, ceilingTex;
+static GSTEXTURE wallTex, floorTex, ceilingTex, lightTex;
 static GSTEXTURE obamaTex, michaelTex;
 static bool assetsReady=false;
 static const float PI=3.14159265358979323846f;
@@ -86,40 +86,45 @@ static void init_bot(Bot *b,float x,float y,int tex,float speed){
 }
 
 static int loadStep=0;
-static const char *loadLabels[5]={
+static const int LOAD_ASSET_COUNT=6;
+static float wallDepth[240];
+static const char *loadLabels[LOAD_ASSET_COUNT]={
     "CARREGANDO TEXTURA DAS PAREDES",
     "CARREGANDO TEXTURA DO CHAO",
     "CARREGANDO TEXTURA DO TETO",
+    "CARREGANDO LUZES DO TETO",
     "CARREGANDO NEXTBOT OBAMA",
     "CARREGANDO NEXTBOT MICHAEL"
 };
 void game_load_begin(){
     // Os recursos ja estao na VRAM: reutiliza-os ao voltar do menu.
-    if(assetsReady){loadStep=5;return;}
+    if(assetsReady){loadStep=LOAD_ASSET_COUNT;return;}
     loadStep=0;
     memset(&wallTex,0,sizeof(wallTex));
     memset(&floorTex,0,sizeof(floorTex));
     memset(&ceilingTex,0,sizeof(ceilingTex));
+    memset(&lightTex,0,sizeof(lightTex));
     memset(&obamaTex,0,sizeof(obamaTex));
     memset(&michaelTex,0,sizeof(michaelTex));
 }
 bool game_load_step(){
-    if(loadStep>=5){assetsReady=true;return true;}
+    if(loadStep>=LOAD_ASSET_COUNT){assetsReady=true;return true;}
     // Um recurso por quadro: a tela de progresso continua visivel durante a leitura.
     switch(loadStep){
         case 0: load_asset("DATA/Texturas/wall_paper.bmp",&wallTex); break;
         case 1: load_asset("DATA/Texturas/floor_carpet.bmp",&floorTex); break;
         case 2: load_asset("DATA/Texturas/ceiling_tile.bmp",&ceilingTex); break;
-        case 3: load_asset("DATA/Nextbot/Obama/Texture/Obama.bmp",&obamaTex); break;
-        case 4: load_asset("DATA/Nextbot/Michael/Texture/Michael.bmp",&michaelTex); break;
+        case 3: load_asset("DATA/Texturas/ceiling_light.bmp",&lightTex); break;
+        case 4: load_asset("DATA/Nextbot/Obama/Texture/Obama.bmp",&obamaTex); break;
+        case 5: load_asset("DATA/Nextbot/Michael/Texture/Michael.bmp",&michaelTex); break;
     }
     loadStep++;
-    if(loadStep>=5){assetsReady=true;return true;}
+    if(loadStep>=LOAD_ASSET_COUNT){assetsReady=true;return true;}
     return false;
 }
-float game_load_progress(){return (float)loadStep/5.0f;}
+float game_load_progress(){return (float)loadStep/(float)LOAD_ASSET_COUNT;}
 const char *game_load_status(){
-    if(loadStep>=5)return "FINALIZANDO";
+    if(loadStep>=LOAD_ASSET_COUNT)return "FINALIZANDO";
     return loadLabels[loadStep];
 }
 bool game_init(){
@@ -213,7 +218,16 @@ bool game_update(const PadState &pad){
 
 static void draw_column(float x1,float x2,float top,float bottom,float texU,float shade){
     if(bottom<=top)return;
-    // Tons alternados simulam os paineis do papel de parede mesmo sem BMP.
+    if(wallTex.Width>0 && wallTex.Height>0){
+        float u=texU*(float)(wallTex.Width-1);
+        float u2=u+1.0f;
+        if(u2>(float)wallTex.Width)u2=(float)wallTex.Width;
+        int tint=(int)(shade*128.0f);
+        gsKit_prim_sprite_texture(gs,&wallTex,x1,top,u,0,x2,bottom,u2,
+            (float)wallTex.Height,0,rgba(tint,tint,tint,0x80));
+        return;
+    }
+    // Tons alternados simulam os paineis do papel de parede se o BMP faltar.
     int panel=(int)(texU*18.0f)&1;
     int r=(int)((panel?218.0f:198.0f)*shade);
     int g=(int)((panel?190.0f:171.0f)*shade);
@@ -267,12 +281,29 @@ static void draw_hud(){
     draw_text_left(18,34,0.55f,rgba(0x80,0x80,0x80),"STAMINA");
     draw_text_left(18,52,0.55f,rgba(0x80,0x80,0x80),"R1: CORRER");
     draw_text_left(18,68,0.55f,rgba(0x80,0x80,0x80),"ANALOGICO: MOVER / OLHAR");
+    char hp[32];
+    snprintf(hp,sizeof(hp),"VIDA: %d",health);
+    draw_text_left(18,84,0.55f,rgba(0x80,0x80,0x80),hp);
 }
 static void draw_ceiling_and_floor(float W,float H){
     const float horizon=H*0.43f;
-    // Base do teto e do carpete.
-    gsKit_prim_sprite(gs,0,0,W,horizon,0,rgba(190,181,139,0x80));
-    gsKit_prim_sprite(gs,0,horizon,W,H,0,rgba(112,91,54,0x80));
+    // Texturas reais do teto e do carpete, com cores procedurais de reserva.
+    if(ceilingTex.Width>0 && ceilingTex.Height>0)
+        gsKit_prim_sprite_texture(gs,&ceilingTex,0,0,0,0,W,horizon,
+            (float)ceilingTex.Width,(float)ceilingTex.Height,0,rgba(0x80,0x80,0x80));
+    else
+        gsKit_prim_sprite(gs,0,0,W,horizon,0,rgba(190,181,139,0x80));
+    if(floorTex.Width>0 && floorTex.Height>0)
+        gsKit_prim_sprite_texture(gs,&floorTex,0,horizon,0,0,W,H,
+            (float)floorTex.Width,(float)floorTex.Height,0,rgba(0x80,0x80,0x80));
+    else
+        gsKit_prim_sprite(gs,0,horizon,W,H,0,rgba(112,91,54,0x80));
+    if(lightTex.Width>0 && lightTex.Height>0){
+        float lw=W*0.16f, lh=H*0.055f;
+        gsKit_prim_sprite_texture(gs,&lightTex,(W-lw)*0.5f,horizon*0.20f,
+            0,0,(W+lw)*0.5f,horizon*0.20f+lh,
+            (float)lightTex.Width,(float)lightTex.Height,1,rgba(0x80,0x80,0x80));
+    }
 
     // Placas do teto: faixas que ficam menores em direcao ao horizonte.
     for(int i=0;i<7;i++){
@@ -314,6 +345,7 @@ void game_draw(int frame){
         float hx,hy;
         float d=ray_distance(ray,&hx,&hy);
         float corrected=d*cosf(camera);
+        wallDepth[c]=corrected;
         float wallH=clampf(H*0.92f/corrected,3.0f,H*2.4f);
         float top=horizon-wallH*0.50f;
         float bottom=horizon+wallH*0.50f;
