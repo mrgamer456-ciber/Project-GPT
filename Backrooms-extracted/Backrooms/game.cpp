@@ -94,8 +94,9 @@ static const char *loadLabels[5]={
     "CARREGANDO NEXTBOT MICHAEL"
 };
 void game_load_begin(){
+    // Os recursos ja estao na VRAM: reutiliza-os ao voltar do menu.
+    if(assetsReady){loadStep=5;return;}
     loadStep=0;
-    assetsReady=false;
     memset(&wallTex,0,sizeof(wallTex));
     memset(&floorTex,0,sizeof(floorTex));
     memset(&ceilingTex,0,sizeof(ceilingTex));
