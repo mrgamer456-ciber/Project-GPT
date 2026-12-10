@@ -304,6 +304,7 @@ static void init_modules()
 static char padBuf[256] __attribute__((aligned(64)));
 static u32  oldPad = 0;
 static u32  heldPad = 0;
+static float padLX=0.0f, padLY=0.0f, padRX=0.0f, padRY=0.0f;
 
 static void init_pad()
 {
@@ -323,6 +324,15 @@ static u32 read_pad()
 
     u32 cur = 0xFFFF ^ b.btns;
     heldPad = cur;
+    // Analogs PS2: centro aproximado 128; valores normalizados em -1..1.
+    padLX = ((float)b.ljoy_h - 128.0f) / 127.0f;
+    padLY = (128.0f - (float)b.ljoy_v) / 127.0f;
+    padRX = ((float)b.rjoy_h - 128.0f) / 127.0f;
+    padRY = (128.0f - (float)b.rjoy_v) / 127.0f;
+    if (fabsf(padLX) < 0.12f) padLX = 0.0f;
+    if (fabsf(padLY) < 0.12f) padLY = 0.0f;
+    if (fabsf(padRX) < 0.12f) padRX = 0.0f;
+    if (fabsf(padRY) < 0.12f) padRY = 0.0f;
     u32 pressed = cur & ~oldPad;
     oldPad = cur;
     return pressed;
@@ -412,6 +422,8 @@ int main(int argc, char **argv)
             PadState pad = {};
             pad.held = heldPad;
             pad.pressed = pressed;
+            pad.lx = padLX; pad.ly = padLY;
+            pad.rx = padRX; pad.ry = padRY;
             game_update(pad);
             if (pressed & PAD_CIRCLE) state = ST_MAIN;
         }
