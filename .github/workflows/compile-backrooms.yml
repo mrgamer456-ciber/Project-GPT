@@ -1,0 +1,65 @@
+name: Compilar Backrooms PS2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Backrooms-extracted/Backrooms/**'
+      - '.github/workflows/compile-backrooms.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v4
+
+      - name: Instalar ambiente PS2DEV
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PS2DEV=/opt/ps2dev
+          export PS2SDK="$PS2DEV/ps2sdk"
+          export GSKIT="$PS2DEV/gsKit"
+          sudo mkdir -p "$PS2DEV"
+          sudo chown "$USER":"$USER" "$PS2DEV"
+          curl -fL --retry 3 -o /tmp/ps2dev.tar.gz https://github.com/ps2dev/ps2dev/releases/download/latest/ps2dev-ubuntu-latest.tar.gz
+          tar -xzf /tmp/ps2dev.tar.gz --strip-components 1 -C "$PS2DEV"
+          {
+            echo "PS2DEV=$PS2DEV"
+            echo "PS2SDK=$PS2SDK"
+            echo "GSKIT=$GSKIT"
+            echo "PATH=$PS2DEV/bin:$PS2DEV/ee/bin:$PS2DEV/iop/bin:$PS2DEV/dvp/bin:$PS2SDK/bin:$PATH"
+          } >> "$GITHUB_ENV"
+
+      - name: Verificar ferramentas
+        run: |
+          command -v mips64r5900el-ps2-elf-gcc
+          command -v bin2c
+          test -f "$PS2SDK/samples/Makefile.pref"
+          test -f "$GSKIT/lib/libgskit.a"
+
+      - name: Gerar texturas da geometria
+        working-directory: Backrooms-extracted/Backrooms
+        run: python3 gen_textures.py
+
+      - name: Compilar ELF
+        working-directory: Backrooms-extracted/Backrooms
+        run: |
+          set -euo pipefail
+          make clean
+          make
+          test -s backrooms.elf
+          file backrooms.elf
+          ls -lh backrooms.elf
+
+      - name: Publicar ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: Backrooms-PS2-ELF
+          path: Backrooms-extracted/Backrooms/backrooms.elf
+          if-no-files-found: error
+          retention-days: 14
