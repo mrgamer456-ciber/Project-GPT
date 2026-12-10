@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Gera as texturas do Backrooms (BMP 24 bits, 128x128, tileaveis) em DATA/Textures.
-Sem dependencias externas. Uso: python3 tools/gen_textures.py"""
+"""Gera as texturas do Backrooms (BMP 24 bits, 128x128, tileaveis) em DATA/Texturas.
+Sem dependencias externas. Uso: python3 gen_textures.py"""
 import os, random, struct, math
 
 S = 128
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DATA", "Textures")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DATA", "Texturas")
 os.makedirs(OUT, exist_ok=True)
 random.seed(1337)
 
