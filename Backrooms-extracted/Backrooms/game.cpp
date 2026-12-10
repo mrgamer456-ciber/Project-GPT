@@ -85,17 +85,46 @@ static void init_bot(Bot *b,float x,float y,int tex,float speed){
     b->state=0;b->think=0;b->attackWait=0;b->texture=tex;
 }
 
+static int loadStep=0;
+static const char *loadLabels[5]={
+    "CARREGANDO TEXTURA DAS PAREDES",
+    "CARREGANDO TEXTURA DO CHAO",
+    "CARREGANDO TEXTURA DO TETO",
+    "CARREGANDO NEXTBOT OBAMA",
+    "CARREGANDO NEXTBOT MICHAEL"
+};
+void game_load_begin(){
+    loadStep=0;
+    assetsReady=false;
+    memset(&wallTex,0,sizeof(wallTex));
+    memset(&floorTex,0,sizeof(floorTex));
+    memset(&ceilingTex,0,sizeof(ceilingTex));
+    memset(&obamaTex,0,sizeof(obamaTex));
+    memset(&michaelTex,0,sizeof(michaelTex));
+}
+bool game_load_step(){
+    if(loadStep>=5){assetsReady=true;return true;}
+    // Um recurso por quadro: a tela de progresso continua visivel durante a leitura.
+    switch(loadStep){
+        case 0: load_asset("DATA/Texturas/wall_paper.bmp",&wallTex); break;
+        case 1: load_asset("DATA/Texturas/floor_carpet.bmp",&floorTex); break;
+        case 2: load_asset("DATA/Texturas/ceiling_tile.bmp",&ceilingTex); break;
+        case 3: load_asset("DATA/Nextbot/Obama/Texture/Obama.bmp",&obamaTex); break;
+        case 4: load_asset("DATA/Nextbot/Michael/Texture/Michael.bmp",&michaelTex); break;
+    }
+    loadStep++;
+    if(loadStep>=5){assetsReady=true;return true;}
+    return false;
+}
+float game_load_progress(){return (float)loadStep/5.0f;}
+const char *game_load_status(){
+    if(loadStep>=5)return "FINALIZANDO";
+    return loadLabels[loadStep];
+}
 bool game_init(){
-    if(assetsReady)return true;
-    bool ok=true;
-    ok=load_asset("DATA/Texturas/wall_paper.bmp",&wallTex)&&ok;
-    ok=load_asset("DATA/Texturas/floor_carpet.bmp",&floorTex)&&ok;
-    ok=load_asset("DATA/Texturas/ceiling_tile.bmp",&ceilingTex)&&ok;
-    // Os BMPs e WAVs dos personagens ficam em DATA; WAV sera ligado ao mixer depois.
-    load_asset("DATA/Nextbot/Obama/Texture/Obama.bmp",&obamaTex);
-    load_asset("DATA/Nextbot/Michael/Texture/Michael.bmp",&michaelTex);
-    assetsReady=ok;
-    return ok;
+    game_load_begin();
+    while(!game_load_step()){}
+    return true; // o cenario tambem possui desenho procedural caso algum BMP falte
 }
 
 void game_start(){
@@ -182,10 +211,12 @@ bool game_update(const PadState &pad){
 }
 
 static void draw_column(float x1,float x2,float top,float bottom,float texU,float shade){
-    (void)texU;
     if(bottom<=top)return;
-    // Parede solida: elimina falhas de UV/textura que poderiam ocultar a geometria.
-    int r=(int)(205.0f*shade), g=(int)(178.0f*shade), b=(int)(82.0f*shade);
+    // Tons alternados simulam os paineis do papel de parede mesmo sem BMP.
+    int panel=(int)(texU*18.0f)&1;
+    int r=(int)((panel?218.0f:198.0f)*shade);
+    int g=(int)((panel?190.0f:171.0f)*shade);
+    int b=(int)((panel?103.0f:77.0f)*shade);
     gsKit_prim_sprite(gs,x1,top,x2,bottom,0,rgba(r,g,b,0x80));
 }
 static float ray_distance(float angle,float *hitX,float *hitY){
@@ -237,35 +268,65 @@ static void draw_hud(){
     draw_text_left(18,68,0.55f,rgba(0x80,0x80,0x80),"ANALOGICO: MOVER / OLHAR");
     draw_text_left(18,84,0.55f,rgba(0x80,0x80,0x80),"O: MENU");
 }
+static void draw_ceiling_and_floor(float W,float H){
+    const float horizon=H*0.43f;
+    // Base do teto e do carpete.
+    gsKit_prim_sprite(gs,0,0,W,horizon,0,rgba(190,181,139,0x80));
+    gsKit_prim_sprite(gs,0,horizon,W,H,0,rgba(112,91,54,0x80));
+
+    // Placas do teto: faixas que ficam menores em direcao ao horizonte.
+    for(int i=0;i<7;i++){
+        float t=(float)(i+1)/8.0f;
+        float y=horizon*(1.0f-t);
+        float band=2.0f+8.0f*t;
+        int shade= (int)(174.0f+24.0f*t);
+        gsKit_prim_sprite(gs,0,y,W,y+band,0,rgba(shade,shade-5,shade-28,0x80));
+    }
+    // Linhas de perspectiva do piso e faixas de carpete.
+    for(int i=0;i<9;i++){
+        float t=(float)(i+1)/10.0f;
+        float y=horizon+(H-horizon)*t*t;
+        float thick=1.0f+2.0f*t;
+        int shade=(int)(94.0f+25.0f*t);
+        gsKit_prim_sprite(gs,0,y,W,y+thick,0,rgba(shade,shade-13,shade-35,0x80));
+    }
+    // Juntas do forro e do piso convergem para o ponto de fuga.
+    for(int i=0;i<8;i++){
+        float x=(float)i*W/8.0f;
+        float topX=W*0.5f+(x-W*0.5f)*0.08f;
+        gsKit_prim_sprite(gs,topX,0,topX+1.0f,horizon,0,rgba(164,155,119,0x80));
+        float bottomX=W*0.5f+(x-W*0.5f);
+        gsKit_prim_sprite(gs,topX,horizon,bottomX+1.0f,H,0,rgba(91,73,44,0x80));
+    }
+}
 void game_draw(int frame){
     (void)frame;
     float W=(float)gs->Width,H=(float)gs->Height;
-    // Teto e piso de base; as paredes sao desenhadas por cima.
-    gsKit_prim_sprite(gs,0,0,W,H*0.50f,0,rgba(184,174,126,0x80));
-    gsKit_prim_sprite(gs,0,H*0.50f,W,H,0,rgba(105,86,48,0x80));
+    draw_ceiling_and_floor(W,H);
 
-    // Raycasting: cada faixa de parede e calculada no codigo C++.
+    // Raycasting: 240 faixas formam as paredes em perspectiva.
     const int columns=240;
-    float fov=1.05f;
+    const float fov=1.05f;
+    const float horizon=H*0.43f;
     for(int c=0;c<columns;c++){
         float camera=((float)c/(float)columns-0.5f)*fov;
         float ray=yaw+camera;
         float hx,hy;
         float d=ray_distance(ray,&hx,&hy);
         float corrected=d*cosf(camera);
-        float wallH=clampf(H*0.82f/corrected,2.0f,H*2.0f);
-        float top=(H-wallH)*0.5f,bottom=top+wallH;
-        float frac;
-        if(fabsf(hx-floorf(hx))<fabsf(hy-floorf(hy)))frac=hy-floorf(hy);
-        else frac=hx-floorf(hx);
+        float wallH=clampf(H*0.92f/corrected,3.0f,H*2.4f);
+        float top=horizon-wallH*0.50f;
+        float bottom=horizon+wallH*0.50f;
+        float frac=(fabsf(hx-floorf(hx))<fabsf(hy-floorf(hy)))?
+            (hy-floorf(hy)):(hx-floorf(hx));
         if(frac<0)frac+=1.0f;
-        float shade=clampf(1.0f-corrected/13.0f,0.22f,1.0f);
-        float x1=(W*(float)c/(float)columns);
-        float x2=(W*(float)(c+1)/(float)columns)+1.0f;
+        float shade=clampf(1.0f-corrected/15.0f,0.28f,1.0f);
+        float x1=W*(float)c/(float)columns;
+        float x2=W*(float)(c+1)/(float)columns+1.0f;
         draw_column(x1,x2,top,bottom,frac,shade);
     }
 
-    // Personagens aparecem por cima do cenario, com escala pela distancia.
+    // Personagens e HUD ficam na frente do mundo.
     draw_bot(&bots[0]);
     draw_bot(&bots[1]);
     draw_hud();
