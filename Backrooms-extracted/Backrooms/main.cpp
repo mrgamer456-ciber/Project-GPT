@@ -34,7 +34,7 @@ extern "C" {
 // ------------------------------------------------------------
 //  CONFIGURACAO (mude aqui)
 // ------------------------------------------------------------
-#define GAME_TITLE   "MEU JOGO"
+#define GAME_TITLE   "BACKROOMS: UM NAO LUGAR"
 #define MUSIC_FILE   "DATA/Menu/Main.wav"
 #define BG_FILE      "DATA/Menu/menu_bg.bmp"
 #define CHAR_W       14.0f                // largura aprox. de um caractere da fonte (escala 1.0)
@@ -81,10 +81,10 @@ static u8 *read_whole_file(const char *path, long *size)
 {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
     long sz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    u8 *buf = (u8 *)malloc(sz);
+    if (sz <= 0 || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
+    u8 *buf = (u8 *)malloc((size_t)sz);
     if (!buf) { fclose(f); return NULL; }
     if (fread(buf, 1, sz, f) != (size_t)sz) { free(buf); fclose(f); return NULL; }
     fclose(f);
@@ -453,7 +453,7 @@ int main(int argc, char **argv)
 
         switch (state) {
         case ST_MAIN: {
-            draw_text_center(70, 2.0f, rgba(0x80, 0x80, 0x80), GAME_TITLE);
+            draw_text_center(70, 1.5f, rgba(0x80, 0x80, 0x80), GAME_TITLE);
             for (int i = 0; i < 3; i++)
                 draw_button(190 + i * 60, items[i], i == selected, frame);
             draw_text_center(gs->Height - 50, 0.7f, rgba(0x70, 0x70, 0x70), "CIMA/BAIXO: ESCOLHER   X: CONFIRMAR");
@@ -497,7 +497,6 @@ int main(int argc, char **argv)
         }
         case ST_GAME:
             game_draw(frame);
-            draw_text_center(gs->Height - 28, 0.65f, rgba(0x70, 0x70, 0x70), "O: VOLTAR AO MENU");
             break;
         }
 
