@@ -182,14 +182,11 @@ bool game_update(const PadState &pad){
 }
 
 static void draw_column(float x1,float x2,float top,float bottom,float texU,float shade){
+    (void)texU;
     if(bottom<=top)return;
-    u64 tint=rgba((int)(128*shade),(int)(128*shade),(int)(128*shade),0x80);
-    if(wallTex.Mem||wallTex.Vram){
-        float u=texU*(float)wallTex.Width;
-        gsKit_prim_sprite_texture(gs,&wallTex,x1,top,u,0,x2,bottom,u+1.0f,(float)wallTex.Height,1,tint);
-    }else{
-        gsKit_prim_sprite(gs,x1,top,x2,bottom,1,rgba(190*shade,165*shade,75*shade));
-    }
+    // Parede solida: elimina falhas de UV/textura que poderiam ocultar a geometria.
+    int r=(int)(205.0f*shade), g=(int)(178.0f*shade), b=(int)(82.0f*shade);
+    gsKit_prim_sprite(gs,x1,top,x2,bottom,0,rgba(r,g,b,0x80));
 }
 static float ray_distance(float angle,float *hitX,float *hitY){
     float rx=sinf(angle),ry=cosf(angle);
@@ -243,8 +240,9 @@ static void draw_hud(){
 void game_draw(int frame){
     (void)frame;
     float W=(float)gs->Width,H=(float)gs->Height;
-    gsKit_prim_sprite(gs,0,0,W,H*0.5f,1,rgba(190,180,130));
-    gsKit_prim_sprite(gs,0,H*0.5f, W,H,1,rgba(95,78,38));
+    // Teto e piso de base; as paredes sao desenhadas por cima.
+    gsKit_prim_sprite(gs,0,0,W,H*0.50f,0,rgba(184,174,126,0x80));
+    gsKit_prim_sprite(gs,0,H*0.50f,W,H,0,rgba(105,86,48,0x80));
 
     // Raycasting: cada faixa de parede e calculada no codigo C++.
     const int columns=240;
