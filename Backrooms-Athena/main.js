@@ -67,8 +67,10 @@ try {
 function centeredText(y, text, scale, color) {
     font.scale = scale;
     font.color = color;
+    font.outline = 1.0;
+    font.outline_color = Color.new(0, 0, 0, 255);
     const size = font.getTextSize(text);
-    font.print((SCREEN_W - size[0] * scale) / 2, y, text);
+    font.print((SCREEN_W - size[0]) / 2, y, text);
 }
 
 function showNotice(text) {
@@ -77,8 +79,10 @@ function showNotice(text) {
 }
 
 function drawMenuBackground() {
+    // O AthenaEnv exige depth test desligado para desenho 2D.
+    Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
+    Screen.clear(Color.new(18, 16, 10, 255));
     if (background) background.draw(0, 0);
-    else Screen.clear(Color.new(35, 31, 20, 255));
 }
 
 function drawMenu() {
