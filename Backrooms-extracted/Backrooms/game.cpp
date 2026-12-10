@@ -300,16 +300,18 @@ static void draw_hud(){
 static void draw_ceiling_and_floor(float W,float H){
     const float horizon=H*0.43f;
     // Texturas reais do teto e do carpete, com cores procedurais de reserva.
-    if(ceilingTex.Width>0 && ceilingTex.Height>0)
+    if(ceilingTex.Width>0 && ceilingTex.Height>0) {
         gsKit_prim_sprite_texture(gs,&ceilingTex,0,0,0,0,W,horizon,
             (float)ceilingTex.Width,(float)ceilingTex.Height,0,rgba(0x80,0x80,0x80));
-    else
+    } else {
         gsKit_prim_sprite(gs,0,0,W,horizon,0,rgba(190,181,139,0x80));
-    if(floorTex.Width>0 && floorTex.Height>0)
+    }
+    if(floorTex.Width>0 && floorTex.Height>0) {
         gsKit_prim_sprite_texture(gs,&floorTex,0,horizon,0,0,W,H,
             (float)floorTex.Width,(float)floorTex.Height,0,rgba(0x80,0x80,0x80));
-    else
+    } else {
         gsKit_prim_sprite(gs,0,horizon,W,H,0,rgba(112,91,54,0x80));
+    }
     if(lightTex.Width>0 && lightTex.Height>0){
         float lw=W*0.16f, lh=H*0.055f;
         gsKit_prim_sprite_texture(gs,&lightTex,(W-lw)*0.5f,horizon*0.20f,
