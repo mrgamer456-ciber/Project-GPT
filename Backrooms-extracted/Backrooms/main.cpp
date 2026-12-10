@@ -65,7 +65,7 @@ static void build_boot_dir(int argc, char **argv)
     // corta o nome do arquivo, mantendo "mass:/pasta/" ou "host:"
     char *slash = strrchr(bootDir, '/');
     char *back  = strrchr(bootDir, '\\');
-    if (back > slash) slash = back;
+    if (!slash || (back && back > slash)) slash = back;
     if (slash) { slash[1] = 0; return; }
 
     char *colon = strrchr(bootDir, ':');
