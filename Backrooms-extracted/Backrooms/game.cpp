@@ -1,5 +1,6 @@
 // game.cpp - primeira cena do Backrooms PS2. Recursos ficam fora do ELF.
 #include <stdio.h>
+#include <libpad.h>
 #include "common.h"
 static GSTEXTURE wallTex, floorTex, ceilingTex, lightTex, handOffTex, handOnTex;
 static bool ready=false, flashlightOn=false;
