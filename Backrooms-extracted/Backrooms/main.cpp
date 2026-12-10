@@ -1,7 +1,7 @@
 // ============================================================
 //  MENU PRINCIPAL PS2  -  PS2SDK + gsKit + libpad + audsrv
-//  Fundo : DATA/menu_bg.bmp  (BMP 24/32 bits ou 8 bits, sem compressao)
-//  Musica: DATA/Main.wav     (PCM 16 bits, 44100 Hz estereo recomendado)
+//  Fundo : DATA/Menu/menu_bg.bmp
+//  Musica: DATA/Menu/Main.wav (WAV PCM suportado pelo audsrv)
 //  Botoes: INICIAR / OPCOES / CREDITOS
 // ============================================================
 #include <stdio.h>
@@ -36,7 +36,7 @@ extern "C" {
 // ------------------------------------------------------------
 #define GAME_TITLE   "MEU JOGO"
 #define MUSIC_FILE   "DATA/Menu/Main.wav"
-#define BG_FILE      "DATA/Menu/menu_bg.bmp"   // se o BMP estiver fora da DATA, tire o "DATA/"
+#define BG_FILE      "DATA/Menu/menu_bg.bmp"
 #define CHAR_W       14.0f                // largura aprox. de um caractere da fonte (escala 1.0)
 
 // Obs: a fonte da ROM (FONTM) nao tem acentos, por isso o texto na tela
@@ -136,6 +136,8 @@ bool load_bmp(const char *path, GSTEXTURE *tex)
     if (!tex->Mem) { free(d); return false; }
 
     const u8 *pal = d + 14 + hdrSize;
+    u32 alphaMask = 0;
+    if (bpp == 32 && hdrSize >= 56) alphaMask = rd32(d + 14 + 52);
     if (colors == 0) colors = 256;
     int stride = ((w * bpp + 31) / 32) * 4;
 
@@ -145,11 +147,19 @@ bool load_bmp(const char *path, GSTEXTURE *tex)
         u32 *dst = tex->Mem + (size_t)y * w;
 
         for (int x = 0; x < w; x++) {
-            u8 r, g, b;
-            if (bpp == 24)      { b = src[x*3]; g = src[x*3+1]; r = src[x*3+2]; }
-            else if (bpp == 32) { b = src[x*4]; g = src[x*4+1]; r = src[x*4+2]; }
-            else                { const u8 *c = pal + src[x] * 4; b = c[0]; g = c[1]; r = c[2]; }
-            dst[x] = r | (g << 8) | (b << 16) | (0x80u << 24);   // alpha 0x80 = opaco no GS
+            u8 r, g, b, a = 0x80;
+            if (bpp == 24) {
+                b = src[x*3]; g = src[x*3+1]; r = src[x*3+2];
+            } else if (bpp == 32) {
+                b = src[x*4]; g = src[x*4+1]; r = src[x*4+2];
+                // BMP com mascara alpha: converte 0..255 para 0..128 do GS.
+                // Sem mascara alpha, trata o quarto byte como reservado/opaco.
+                if (alphaMask) a = (u8)((src[x*4+3] * 128u + 127u) / 255u);
+            } else {
+                const u8 *c = pal + src[x] * 4;
+                b = c[0]; g = c[1]; r = c[2];
+            }
+            dst[x] = r | (g << 8) | (b << 16) | ((u32)a << 24);
         }
     }
     free(d);
