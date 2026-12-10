@@ -7,6 +7,7 @@
 struct PadState { u32 held; u32 pressed; float lx, ly, rx, ry; };
 extern GSGLOBAL *gs;
 extern GSFONTM *font;
+u64 rgba(int r, int g, int b, int a = 0x80);
 void make_path(char *out, size_t n, const char *rel);
 bool load_bmp(const char *path, GSTEXTURE *tex);
 void draw_text_center(float cy, float scale, u64 color, const char *txt);
