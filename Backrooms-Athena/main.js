@@ -26,6 +26,7 @@ let maze = [];
 let wallObject = null;
 let floorObject = null;
 let ceilingObject = null;
+let ceilingLightObject = null;
 let handOff = null;
 let handOn = null;
 let flashlightOn = false;
@@ -238,6 +239,7 @@ function buildWorld() {
     const walls = [];
     const floors = [];
     const ceilings = [];
+    const ceilingLights = [];
 
     for (let r = 0; r < MAZE_H; r++) {
         for (let c = 0; c < MAZE_W; c++) {
@@ -249,26 +251,29 @@ function buildWorld() {
 
             addQuad(floors, [x1,0,z1], [x2,0,z1], [x2,0,z2], [x1,0,z2], [0,1,0], [0.4,0.33,0.2]);
             addQuad(ceilings, [x1,WALL_H,z2], [x2,WALL_H,z2], [x2,WALL_H,z1], [x1,WALL_H,z1], [0,-1,0], [0.75,0.72,0.58]);
+            addQuad(ceilingLights,
+                [worldX(c)-1.15,WALL_H-0.015,worldZ(r)-0.35],
+                [worldX(c)+1.15,WALL_H-0.015,worldZ(r)-0.35],
+                [worldX(c)+1.15,WALL_H-0.015,worldZ(r)+0.35],
+                [worldX(c)-1.15,WALL_H-0.015,worldZ(r)+0.35],
+                [0,-1,0], [1.0,0.96,0.75]);
 
-            // Norte e oeste: cada parede interna é construída uma única vez.
-            if (r === 0 || !cell.N) addWallZ(walls, z1, x1, x2, false);
-            if (c === 0 || !cell.W) addWallX(walls, x1, z1, z2, false);
+            // Cada parede interna é criada uma única vez. As conexões viram portas.
+            if (r === 0) addWallZ(walls, z1, x1, x2, false);
+            else addWallZ(walls, z1, x1, x2, cell.N);
+            if (c === 0) addWallX(walls, x1, z1, z2, false);
+            else addWallX(walls, x1, z1, z2, cell.W);
 
-            // Sul e leste: apenas os limites externos; paredes internas já foram feitas.
+            // Fecha somente o contorno externo do labirinto.
             if (r === MAZE_H - 1) addWallZ(walls, z2, x1, x2, false);
             if (c === MAZE_W - 1) addWallX(walls, x2, z1, z2, false);
-
-            // Passagens conectadas recebem vãos de porta largos.
-            if (cell.N && r > 0) addWallZ(walls, z1, x1, x2, true);
-            if (cell.W && c > 0) addWallX(walls, x1, z1, z2, true);
-            if (cell.S && r < MAZE_H - 1) addWallZ(walls, z2, x1, x2, true);
-            if (cell.E && c < MAZE_W - 1) addWallX(walls, x2, z1, z2, true);
         }
     }
 
     wallObject = buildSurface("DATA/Texturas/wall_paper.bmp", walls, [0.78,0.72,0.43]);
     floorObject = buildSurface("DATA/Texturas/floor_carpet.bmp", floors, [0.4,0.33,0.2]);
     ceilingObject = buildSurface("DATA/Texturas/ceiling_tile.bmp", ceilings, [0.75,0.72,0.58]);
+    ceilingLightObject = buildSurface("DATA/Texturas/ceiling_light.bmp", ceilingLights, [1.0,0.96,0.75]);
 
     handOff = new Image("DATA/Player/hand/linternOff.bmp");
     handOn = new Image("DATA/Player/hand/linternOn.bmp");
@@ -410,6 +415,9 @@ function drawGame() {
     if (wallObject) wallObject.render();
     if (floorObject) floorObject.render();
     if (ceilingObject) ceilingObject.render();
+    if (ceilingLightObject) ceilingLightObject.render();
+
+    Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
 
     // A imagem da mão fica por cima da cena, como numa visão em primeira pessoa.
     if (flashlightOn && handOn) handOn.draw(340, 175);
