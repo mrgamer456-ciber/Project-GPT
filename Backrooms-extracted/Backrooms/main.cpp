@@ -42,7 +42,7 @@ extern "C" {
 // Obs: a fonte da ROM (FONTM) nao tem acentos, por isso o texto na tela
 // aparece como "OPCOES" e "CREDITOS".
 
-enum MenuState { ST_MAIN, ST_OPTIONS, ST_CREDITS, ST_GAME };
+enum MenuState { ST_MAIN, ST_OPTIONS, ST_CREDITS, ST_LOADING, ST_GAME };
 
 GSGLOBAL  *gs;
 GSFONTM   *font;
@@ -427,6 +427,12 @@ int main(int argc, char **argv)
             game_update(pad);
             if (pressed & PAD_CIRCLE) state = ST_MAIN;
         }
+        if (state == ST_LOADING) {
+            if (game_load_step()) {
+                game_start();
+                state = ST_GAME;
+            }
+        }
         music_update();
 
         // ---------------- logica ----------------
@@ -434,7 +440,7 @@ int main(int argc, char **argv)
             if (pressed & PAD_UP)   selected = (selected + 2) % 3;
             if (pressed & PAD_DOWN) selected = (selected + 1) % 3;
             if (pressed & (PAD_CROSS | PAD_START)) {
-                if (selected == 0) { if (game_init()) { game_start(); state = ST_GAME; } } // INICIAR
+                if (selected == 0) { game_load_begin(); state = ST_LOADING; } // INICIAR
                 if (selected == 1) state = ST_OPTIONS;   // OPCOES
                 if (selected == 2) state = ST_CREDITS;   // CREDITOS
             }
@@ -444,7 +450,7 @@ int main(int argc, char **argv)
 
         // ---------------- desenho ----------------
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0, 0));
-        if (state != ST_GAME) draw_background();
+        if (state != ST_GAME && state != ST_LOADING) draw_background();
 
         switch (state) {
         case ST_MAIN: {
@@ -473,6 +479,23 @@ int main(int argc, char **argv)
             draw_text_center(gs->Height - 90, 0.7f, rgba(0x70, 0x70, 0x70), "O: VOLTAR");
             break;
 
+        case ST_LOADING: {
+            draw_dim_panel();
+            draw_text_center(105, 1.45f, rgba(0x80, 0x80, 0x80), "CARREGANDO BACKROOMS");
+            draw_text_center(175, 0.85f, rgba(0x80, 0x80, 0x80), game_load_status());
+            float barW = 360.0f, barH = 18.0f;
+            float bx = (gs->Width - barW) * 0.5f, by = 225.0f;
+            gsKit_prim_sprite(gs, bx, by, bx + barW, by + barH, 3, rgba(20, 20, 20, 0x80));
+            float progress = game_load_progress();
+            if (progress < 0.0f) progress = 0.0f;
+            if (progress > 1.0f) progress = 1.0f;
+            gsKit_prim_sprite(gs, bx + 2, by + 2, bx + 2 + (barW - 4) * progress, by + barH - 2, 3, rgba(210, 180, 70, 0x80));
+            char pct[32];
+            snprintf(pct, sizeof(pct), "%d%%", (int)(progress * 100.0f));
+            draw_text_center(260, 0.75f, rgba(0x80, 0x80, 0x80), pct);
+            draw_text_center(315, 0.60f, rgba(0x60, 0x60, 0x60), "PREPARANDO CENARIO E PERSONAGENS");
+            break;
+        }
         case ST_GAME:
             game_draw(frame);
             draw_text_center(gs->Height - 28, 0.65f, rgba(0x70, 0x70, 0x70), "O: VOLTAR AO MENU");
