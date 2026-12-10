@@ -293,6 +293,7 @@ static void init_modules()
 
 static char padBuf[256] __attribute__((aligned(64)));
 static u32  oldPad = 0;
+static u32  heldPad = 0;
 
 static void init_pad()
 {
@@ -311,6 +312,7 @@ static u32 read_pad()
     if (!padRead(0, 0, &b)) return 0;
 
     u32 cur = 0xFFFF ^ b.btns;
+    heldPad = cur;
     u32 pressed = cur & ~oldPad;
     oldPad = cur;
     return pressed;
@@ -396,7 +398,13 @@ int main(int argc, char **argv)
 
     for (;;) {
         u32 pressed = read_pad();
-        if (state == ST_GAME && (pressed & PAD_CIRCLE)) state = ST_MAIN;
+        if (state == ST_GAME) {
+            PadState pad = {};
+            pad.held = heldPad;
+            pad.pressed = pressed;
+            game_update(pad);
+            if (pressed & PAD_CIRCLE) state = ST_MAIN;
+        }
         music_update();
 
         // ---------------- logica ----------------
