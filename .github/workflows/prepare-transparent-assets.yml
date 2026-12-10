@@ -33,12 +33,20 @@ jobs:
             "linternOn.bmp": "linternOn.png",
           }
           session = new_session("u2netp")
+          michael_session = new_session("u2net")
           for name, target in files.items():
             p = src / name
             if not p.exists():
               raise FileNotFoundError(p)
             im = Image.open(p).convert("RGB")
-            result = remove(im, session=session)
+            if target == "Michael.png":
+              # Use the larger model and alpha matting to better preserve the full subject.
+              result = remove(im, session=michael_session, alpha_matting=True,
+                              alpha_matting_foreground_threshold=240,
+                              alpha_matting_background_threshold=10,
+                              alpha_matting_erode_size=5)
+            else:
+              result = remove(im, session=session)
             result.save(out / target, "PNG", optimize=True)
           with zipfile.ZipFile("Backrooms-Transparent-Assets.zip", "w", zipfile.ZIP_DEFLATED) as z:
             for p in sorted(out.glob("*.png")):
