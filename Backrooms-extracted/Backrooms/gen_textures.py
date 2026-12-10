@@ -4,7 +4,7 @@ Sem dependencias externas. Uso: python3 gen_textures.py"""
 import os, random, struct, math
 
 S = 128
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DATA", "Texturas")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "DATA", "Texturas")
 os.makedirs(OUT, exist_ok=True)
 random.seed(1337)
 
