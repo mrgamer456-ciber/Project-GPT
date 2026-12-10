@@ -331,7 +331,7 @@ static u32 read_pad()
 // ------------------------------------------------------------
 //  Desenho
 // ------------------------------------------------------------
-static inline u64 rgba(int r, int g, int b, int a = 0x80) { return GS_SETREG_RGBAQ(r, g, b, a, 0x00); }
+u64 rgba(int r, int g, int b, int a) { return GS_SETREG_RGBAQ(r, g, b, a, 0x00); }
 
 void draw_text_center(float cy, float scale, u64 color, const char *txt)
 {
@@ -432,7 +432,7 @@ int main(int argc, char **argv)
 
         // ---------------- desenho ----------------
         gsKit_clear(gs, GS_SETREG_RGBAQ(0, 0, 0, 0, 0));
-        draw_background();
+        if (state != ST_GAME) draw_background();
 
         switch (state) {
         case ST_MAIN: {
