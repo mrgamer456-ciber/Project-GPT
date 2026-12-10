@@ -1,0 +1,55 @@
+name: Prepare transparent Backrooms sprites
+on:
+  push:
+    paths:
+      - ".github/workflows/prepare-transparent-assets.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install background remover
+        run: pip install pillow "rembg[cpu]"
+      - name: Remove backgrounds and create ZIP
+        run: |
+          cat > /tmp/prepare.py <<'PY'
+          from PIL import Image
+          from rembg import remove, new_session
+          from pathlib import Path
+          import io, zipfile
+          src = Path("compressed-extracted")
+          out = Path("transparent-assets")
+          out.mkdir(exist_ok=True)
+          files = {
+            "IMG_cee6214e-397f-42d0-8c50-41f13754f6be.bmp": "Obama.png",
+            "IMG_da96d447-db30-4b3b-9393-b43e9b180f1a.bmp": "Michael.png",
+            "linternOff.bmp": "linternOff.png",
+            "linternOn.bmp": "linternOn.png",
+          }
+          session = new_session("u2netp")
+          for name, target in files.items():
+            p = src / name
+            if not p.exists():
+              raise FileNotFoundError(p)
+            im = Image.open(p).convert("RGB")
+            result = remove(im, session=session)
+            result.save(out / target, "PNG", optimize=True)
+          with zipfile.ZipFile("Backrooms-Transparent-Assets.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(out.glob("*.png")):
+              z.write(p, p.name)
+          PY
+          python /tmp/prepare.py
+          ls -lh Backrooms-Transparent-Assets.zip transparent-assets/*
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add transparent-assets Backrooms-Transparent-Assets.zip
+          git commit -m "Add transparent Backrooms sprites and ZIP" || echo "No changes"
+          git push
