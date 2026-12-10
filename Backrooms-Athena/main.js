@@ -1,7 +1,10 @@
-// BACKROOMS — menu inicial para AthenaEnv (PS2)
+// BACKROOMS — menu e primeira sala 3D (AthenaEnv / PS2)
 // Recursos externos esperados:
-// DATA/menu_bg.bmp
-// DATA/Main.wav
+// DATA/Menu/menu_bg.bmp
+// DATA/Menu/Main.wav
+// DATA/Texturas/wall_paper.bmp
+// DATA/Texturas/floor_carpet.bmp
+// DATA/Texturas/ceiling_tile.bmp
 
 const SCREEN_W = 640;
 const SCREEN_H = 448;
@@ -17,9 +20,14 @@ let page = "menu";
 let notice = "";
 let noticeFrames = 0;
 
-// Carrega os recursos sem impedir que o menu abra caso algum arquivo falte.
+let gameStarted = false;
+let gameError = "";
+let wallObject = null;
+let floorObject = null;
+let ceilingObject = null;
+
 try {
-    background = new Image("DATA/menu_bg.bmp");
+    background = new Image("DATA/Menu/menu_bg.bmp");
     background.width = SCREEN_W;
     background.height = SCREEN_H;
     background.color = Color.new(255, 255, 255, 255);
@@ -28,7 +36,7 @@ try {
 }
 
 try {
-    music = Sound.load("DATA/Main.wav");
+    music = Sound.load("DATA/Menu/Main.wav");
     Sound.setVolume(70);
     Sound.repeat(true);
     Sound.play(music);
@@ -49,13 +57,13 @@ function showNotice(text) {
     noticeFrames = 150;
 }
 
-function drawMenu() {
-    if (background) {
-        background.draw(0, 0);
-    } else {
-        Screen.clear(Color.new(35, 31, 20, 255));
-    }
+function drawMenuBackground() {
+    if (background) background.draw(0, 0);
+    else Screen.clear(Color.new(35, 31, 20, 255));
+}
 
+function drawMenu() {
+    drawMenuBackground();
     centeredText(65, "BACKROOMS", 2.0, Color.new(255, 245, 190, 255));
 
     const options = ["INICIAR", "OPCOES", "CREDITOS"];
@@ -73,9 +81,7 @@ function drawMenu() {
 }
 
 function drawOptions() {
-    if (background) background.draw(0, 0);
-    else Screen.clear(Color.new(35, 31, 20, 255));
-
+    drawMenuBackground();
     centeredText(65, "OPCOES", 1.6, Color.new(255, 245, 190, 255));
     centeredText(205, "MUSICA: " + (musicEnabled ? "LIGADA" : "DESLIGADA"),
         1.0, Color.new(255, 230, 90, 255));
@@ -84,9 +90,7 @@ function drawOptions() {
 }
 
 function drawCredits() {
-    if (background) background.draw(0, 0);
-    else Screen.clear(Color.new(35, 31, 20, 255));
-
+    drawMenuBackground();
     centeredText(65, "CREDITOS", 1.6, Color.new(255, 245, 190, 255));
     centeredText(205, "BACKROOMS PS2", 0.9, Color.new(255, 255, 255, 255));
     centeredText(245, "DESENVOLVIDO COM ATHENAENV", 0.7, Color.new(255, 255, 255, 255));
@@ -94,8 +98,101 @@ function drawCredits() {
     centeredText(350, "O: VOLTAR", 0.75, Color.new(255, 230, 90, 255));
 }
 
-function updateMenu(pad) {
-    // justPressed responde no primeiro quadro do toque: sem atraso artificial.
+// Monta uma malha texturizada usando triangulos e a API 3D do AthenaEnv.
+function makeTexturedSurface(texturePath, quads) {
+    const positions = [];
+    const normals = [];
+    const texcoords = [];
+    const colors = [];
+
+    for (let q = 0; q < quads.length; q++) {
+        const face = quads[q];
+        const points = face.points;
+        const uv = [[0, 1], [1, 1], [1, 0], [0, 0]];
+        const order = [0, 1, 2, 0, 2, 3];
+
+        for (let i = 0; i < order.length; i++) {
+            const p = points[order[i]];
+            positions.push(p[0], p[1], p[2], 1.0);
+            normals.push(face.normal[0], face.normal[1], face.normal[2], 1.0);
+            texcoords.push(uv[order[i]][0], uv[order[i]][1], 1.0, 1.0);
+            colors.push(1.0, 1.0, 1.0, 1.0);
+        }
+    }
+
+    const texture = new Image(texturePath);
+    const vertices = Render.vertexList(
+        new Float32Array(positions),
+        new Float32Array(normals),
+        new Float32Array(texcoords),
+        new Float32Array(colors),
+        undefined,
+        undefined,
+        { shareBuffers: true }
+    );
+
+    const data = new RenderData(vertices, texture);
+    data.face_culling = Render.CULL_FACE_NONE;
+    const object = new RenderObject(data);
+    return object;
+}
+
+function startGame() {
+    if (gameStarted) return;
+
+    try {
+        const mode = Screen.getMode();
+        mode.zbuffering = true;
+        mode.psmz = Screen.Z16S;
+        Screen.setMode(mode);
+
+        Render.init();
+        Render.setView(70.0, 0.1, 1000.0);
+        Camera.type(Camera.LOOKAT);
+        Camera.position(0.0, 1.6, 6.0);
+        Camera.target(0.0, 1.6, -6.0);
+
+        // Primeira sala: paredes, piso e teto do corredor amarelo.
+        const walls = [
+            { points: [[-8, 0, -12], [8, 0, -12], [8, 5, -12], [-8, 5, -12]], normal: [0, 0, 1] },
+            { points: [[-8, 0, 0], [-8, 0, -12], [-8, 5, -12], [-8, 5, 0]], normal: [1, 0, 0] },
+            { points: [[8, 0, -12], [8, 0, 0], [8, 5, 0], [8, 5, -12]], normal: [-1, 0, 0] }
+        ];
+        const floor = [
+            { points: [[-8, 0, 0], [8, 0, 0], [8, 0, -12], [-8, 0, -12]], normal: [0, 1, 0] }
+        ];
+        const ceiling = [
+            { points: [[-8, 5, -12], [8, 5, -12], [8, 5, 0], [-8, 5, 0]], normal: [0, -1, 0] }
+        ];
+
+        wallObject = makeTexturedSurface("DATA/Texturas/wall_paper.bmp", walls);
+        floorObject = makeTexturedSurface("DATA/Texturas/floor_carpet.bmp", floor);
+        ceilingObject = makeTexturedSurface("DATA/Texturas/ceiling_tile.bmp", ceiling);
+
+        gameStarted = true;
+        page = "game";
+    } catch (e) {
+        gameError = String(e);
+        showNotice("ERRO AO INICIAR: " + gameError);
+        page = "menu";
+    }
+}
+
+function drawGame() {
+    Screen.clear(Color.new(20, 18, 12, 255));
+    Render.begin();
+    Camera.update();
+
+    if (wallObject) wallObject.render();
+    if (floorObject) floorObject.render();
+    if (ceilingObject) ceilingObject.render();
+
+    font.scale = 0.55;
+    font.color = Color.new(255, 255, 255, 220);
+    font.print(12, 12, "BACKROOMS");
+}
+
+function updateMenu() {
     if (Pads.justPressed(Pads.UP)) {
         menuIndex = (menuIndex + 2) % 3;
     }
@@ -105,8 +202,7 @@ function updateMenu(pad) {
 
     if (Pads.justPressed(Pads.CROSS)) {
         if (menuIndex === 0) {
-            // Por enquanto, só confirma a seleção. A próxima etapa será criar o jogo.
-            showNotice("JOGO EM CONSTRUCAO");
+            startGame();
         } else if (menuIndex === 1) {
             page = "options";
         } else if (menuIndex === 2) {
@@ -119,11 +215,8 @@ function updateOptions() {
     if (Pads.justPressed(Pads.CROSS)) {
         musicEnabled = !musicEnabled;
         if (music) {
-            if (musicEnabled) {
-                Sound.resume(music);
-            } else {
-                Sound.pause(music);
-            }
+            if (musicEnabled) Sound.resume(music);
+            else Sound.pause(music);
         }
     }
     if (Pads.justPressed(Pads.CIRCLE)) {
@@ -137,7 +230,6 @@ function updateCredits() {
     }
 }
 
-// Screen.display cuida do ciclo de desenho e da atualização da tela.
 Screen.display(function () {
     Pads.update();
 
@@ -150,5 +242,7 @@ Screen.display(function () {
     } else if (page === "credits") {
         updateCredits();
         drawCredits();
+    } else if (page === "game") {
+        drawGame();
     }
 });
