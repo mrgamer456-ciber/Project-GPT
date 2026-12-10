@@ -21,6 +21,7 @@
 #include <gsToolkit.h>
 #include <libpad.h>
 #include <audsrv.h>
+#include "common.h"
 
 // IRX embutidos (gerados pelo Makefile com bin2c)
 extern "C" {
@@ -34,8 +35,8 @@ extern "C" {
 //  CONFIGURACAO (mude aqui)
 // ------------------------------------------------------------
 #define GAME_TITLE   "MEU JOGO"
-#define MUSIC_FILE   "DATA/Main.wav"
-#define BG_FILE      "DATA/menu_bg.bmp"   // se o BMP estiver fora da DATA, tire o "DATA/"
+#define MUSIC_FILE   "DATA/Menu/Main.wav"
+#define BG_FILE      "DATA/Menu/menu_bg.bmp"   // se o BMP estiver fora da DATA, tire o "DATA/"
 #define CHAR_W       14.0f                // largura aprox. de um caractere da fonte (escala 1.0)
 
 // Obs: a fonte da ROM (FONTM) nao tem acentos, por isso o texto na tela
@@ -43,8 +44,8 @@ extern "C" {
 
 enum MenuState { ST_MAIN, ST_OPTIONS, ST_CREDITS, ST_GAME };
 
-static GSGLOBAL  *gs;
-static GSFONTM   *font;
+GSGLOBAL  *gs;
+GSFONTM   *font;
 static GSTEXTURE  bgTex;
 static bool       bgLoaded = false;
 
@@ -71,7 +72,7 @@ static void build_boot_dir(int argc, char **argv)
     if (colon) colon[1] = 0; else bootDir[0] = 0;
 }
 
-static void make_path(char *out, size_t n, const char *rel)
+void make_path(char *out, size_t n, const char *rel)
 {
     snprintf(out, n, "%s%s", bootDir, rel);
 }
@@ -97,7 +98,7 @@ static inline u16 rd16(const u8 *p) { return p[0] | (p[1] << 8); }
 // ------------------------------------------------------------
 //  Carregador de BMP -> GSTEXTURE (32 bits)
 // ------------------------------------------------------------
-static bool load_bmp(const char *path, GSTEXTURE *tex)
+bool load_bmp(const char *path, GSTEXTURE *tex)
 {
     long size = 0;
     u8 *d = read_whole_file(path, &size);
@@ -320,10 +321,15 @@ static u32 read_pad()
 // ------------------------------------------------------------
 static inline u64 rgba(int r, int g, int b, int a = 0x80) { return GS_SETREG_RGBAQ(r, g, b, a, 0x00); }
 
-static void draw_text_center(float cy, float scale, u64 color, const char *txt)
+void draw_text_center(float cy, float scale, u64 color, const char *txt)
 {
     float w = strlen(txt) * CHAR_W * scale;
     gsKit_fontm_print_scaled(gs, font, (gs->Width - w) / 2.0f, cy, 3, scale, color, txt);
+}
+
+void draw_text_left(float x, float y, float scale, u64 color, const char *txt)
+{
+    gsKit_fontm_print_scaled(gs, font, x, y, 3, scale, color, txt);
 }
 
 static void draw_background()
@@ -390,6 +396,7 @@ int main(int argc, char **argv)
 
     for (;;) {
         u32 pressed = read_pad();
+        if (state == ST_GAME && (pressed & PAD_CIRCLE)) state = ST_MAIN;
         music_update();
 
         // ---------------- logica ----------------
@@ -397,7 +404,7 @@ int main(int argc, char **argv)
             if (pressed & PAD_UP)   selected = (selected + 2) % 3;
             if (pressed & PAD_DOWN) selected = (selected + 1) % 3;
             if (pressed & (PAD_CROSS | PAD_START)) {
-                if (selected == 0) state = ST_GAME;      // INICIAR
+                if (selected == 0) { if (game_init()) { game_start(); state = ST_GAME; } } // INICIAR
                 if (selected == 1) state = ST_OPTIONS;   // OPCOES
                 if (selected == 2) state = ST_CREDITS;   // CREDITOS
             }
@@ -437,12 +444,8 @@ int main(int argc, char **argv)
             break;
 
         case ST_GAME:
-            // >>> AQUI ENTRA O JOGO <<<
-            // Troque este bloco por start_game() quando o jogo estiver pronto.
-            draw_dim_panel();
-            draw_text_center(200, 1.5f, rgba(0x80, 0x80, 0x80), "INICIANDO...");
-            draw_text_center(260, 0.8f, rgba(0x70, 0x70, 0x70), "(JOGO AINDA NAO IMPLEMENTADO)");
-            draw_text_center(gs->Height - 90, 0.7f, rgba(0x70, 0x70, 0x70), "O: VOLTAR");
+            game_draw(frame);
+            draw_text_center(gs->Height - 28, 0.65f, rgba(0x70, 0x70, 0x70), "O: VOLTAR AO MENU");
             break;
         }
 
