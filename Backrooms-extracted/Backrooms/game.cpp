@@ -234,7 +234,7 @@ static void draw_column(float x1,float x2,float top,float bottom,float texU,floa
     int b=(int)((panel?103.0f:77.0f)*shade);
     gsKit_prim_sprite(gs,x1,top,x2,bottom,0,rgba(r,g,b,0x80));
 }
-static float ray_distance(float angle,float *hitX,float *hitY){
+static float ray_distance(float angle,float *hitX,float *hitY,int *hitSide){
     float rx=sinf(angle),ry=cosf(angle);
     int mx=(int)px,my=(int)py;
     float ddx=fabsf(1.0f/(rx==0?0.0001f:rx));
@@ -251,6 +251,7 @@ static float ray_distance(float angle,float *hitX,float *hitY){
     float d=side?sideY-ddy:sideX-ddx;
     if(d<0.05f)d=0.05f;
     *hitX=px+rx*d;*hitY=py+ry*d;
+    if(hitSide)*hitSide=side;
     return d;
 }
 static void draw_bot(Bot *b){
@@ -265,12 +266,23 @@ static void draw_bot(Bot *b){
     float y1=(float)gs->Height*0.50f-size*0.58f;
     float y2=y1+size*1.16f;
     float x1=sx-size*0.38f,x2=sx+size*0.38f;
+    float depth=dist*cosf(angle);
     GSTEXTURE *t=b->texture?&michaelTex:&obamaTex;
-    // A imagem e um billboard 2D orientado para a camera, como Nextbot.
-    if(t->Mem||t->Vram){
-        gsKit_prim_sprite_texture(gs,t,x1,y1,0,0,x2,y2,t->Width,t->Height,2,rgba(0x80,0x80,0x80));
-    }else{
-        gsKit_prim_sprite(gs,x1,y1,x2,y2,2,rgba(0x20,0x20,0x20));
+    // Fatias do Nextbot so aparecem quando estao a frente da parede.
+    for(int c=0;c<240;c++){
+        float cx1=(float)gs->Width*(float)c/240.0f;
+        float cx2=(float)gs->Width*(float)(c+1)/240.0f+1.0f;
+        if(cx2<x1 || cx1>x2 || depth>=wallDepth[c]) continue;
+        float left=cx1>x1?cx1:x1;
+        float right=cx2<x2?cx2:x2;
+        if(t->Width>0 && t->Height>0){
+            float u1=((left-x1)/(x2-x1))*(float)t->Width;
+            float u2=((right-x1)/(x2-x1))*(float)t->Width;
+            gsKit_prim_sprite_texture(gs,t,left,y1,u1,0,right,y2,u2,
+                (float)t->Height,2,rgba(0x80,0x80,0x80));
+        }else{
+            gsKit_prim_sprite(gs,left,y1,right,y2,2,rgba(0x20,0x20,0x20));
+        }
     }
 }
 static void draw_hud(){
@@ -343,15 +355,16 @@ void game_draw(int frame){
         float camera=((float)c/(float)columns-0.5f)*fov;
         float ray=yaw+camera;
         float hx,hy;
-        float d=ray_distance(ray,&hx,&hy);
+        int side=0;
+        float d=ray_distance(ray,&hx,&hy,&side);
         float corrected=d*cosf(camera);
         wallDepth[c]=corrected;
         float wallH=clampf(H*0.92f/corrected,3.0f,H*2.4f);
         float top=horizon-wallH*0.50f;
         float bottom=horizon+wallH*0.50f;
-        float frac=(fabsf(hx-floorf(hx))<fabsf(hy-floorf(hy)))?
-            (hy-floorf(hy)):(hx-floorf(hx));
+        float frac=side?(hx-floorf(hx)):(hy-floorf(hy));
         if(frac<0)frac+=1.0f;
+        if((side==0 && ray<0.0f)||(side==1 && ray>0.0f)) frac=1.0f-frac;
         float shade=clampf(1.0f-corrected/15.0f,0.28f,1.0f);
         float x1=W*(float)c/(float)columns;
         float x2=W*(float)(c+1)/(float)columns+1.0f;
