@@ -418,6 +418,10 @@ int main(int argc, char **argv)
 
     for (;;) {
         u32 pressed = read_pad();
+        music_update();
+
+        // Cada estado trata sua propria entrada. O X usado para iniciar
+        // nao pode ser interpretado como voltar ao menu no mesmo quadro.
         if (state == ST_GAME) {
             PadState pad = {};
             pad.held = heldPad;
@@ -426,25 +430,20 @@ int main(int argc, char **argv)
             pad.rx = padRX; pad.ry = padRY;
             game_update(pad);
             if (pressed & PAD_CIRCLE) state = ST_MAIN;
-        }
-        if (state == ST_LOADING) {
+        } else if (state == ST_LOADING) {
             if (game_load_step()) {
                 game_start();
                 state = ST_GAME;
             }
-        }
-        music_update();
-
-        // ---------------- logica ----------------
-        if (state == ST_MAIN) {
+        } else if (state == ST_MAIN) {
             if (pressed & PAD_UP)   selected = (selected + 2) % 3;
             if (pressed & PAD_DOWN) selected = (selected + 1) % 3;
             if (pressed & (PAD_CROSS | PAD_START)) {
-                if (selected == 0) { game_load_begin(); state = ST_LOADING; } // INICIAR
-                if (selected == 1) state = ST_OPTIONS;   // OPCOES
-                if (selected == 2) state = ST_CREDITS;   // CREDITOS
+                if (selected == 0) { game_load_begin(); state = ST_LOADING; }
+                if (selected == 1) state = ST_OPTIONS;
+                if (selected == 2) state = ST_CREDITS;
             }
-        } else {
+        } else if (state == ST_OPTIONS || state == ST_CREDITS) {
             if (pressed & (PAD_CIRCLE | PAD_CROSS)) state = ST_MAIN;
         }
 
