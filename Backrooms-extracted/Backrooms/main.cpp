@@ -110,14 +110,22 @@ bool load_bmp(const char *path, GSTEXTURE *tex)
 
     u32 dataOff = rd32(d + 10);
     u32 hdrSize = rd32(d + 14);
-    int w       = (int)rd32(d + 18);
-    int h       = (int)rd32(d + 22);
+    s32 w       = (s32)rd32(d + 18);
+    s32 rawH    = (s32)rd32(d + 22);
     u16 bpp     = rd16(d + 28);
     u32 comp    = rd32(d + 30);
     u32 colors  = rd32(d + 46);
 
-    bool topDown = false;
-    if (h < 0) { h = -h; topDown = true; }
+    bool topDown = rawH < 0;
+    if (rawH == 0 || rawH == (s32)0x80000000u) {
+        printf("BMP: dimensoes invalidas\\n"); free(d); return false;
+    }
+    s32 h = topDown ? -rawH : rawH;
+    if (w <= 0 || h <= 0 || w > 2048 || h > 2048 || hdrSize < 40 ||
+        (u64)14 + hdrSize > (u64)size || dataOff < 14 + hdrSize ||
+        dataOff >= (u32)size) {
+        printf("BMP: cabecalho/dimensoes invalidas\\n"); free(d); return false;
+    }
 
     if (comp != 0 && !(comp == 3 && bpp == 32)) {
         printf("BMP: compressao nao suportada (salve sem compressao)\n");
@@ -139,7 +147,17 @@ bool load_bmp(const char *path, GSTEXTURE *tex)
     u32 alphaMask = 0;
     if (bpp == 32 && hdrSize >= 56) alphaMask = rd32(d + 14 + 52);
     if (colors == 0) colors = 256;
-    int stride = ((w * bpp + 31) / 32) * 4;
+    if (colors > 256 || (bpp == 8 &&
+        ((u64)(14 + hdrSize) + (u64)colors * 4 > dataOff ||
+         (u64)(14 + hdrSize) + (u64)colors * 4 > (u64)size))) {
+        free(tex->Mem); tex->Mem = NULL; free(d);
+        printf("BMP: paleta invalida\\n"); return false;
+    }
+    size_t stride = (((size_t)w * bpp + 31u) / 32u) * 4u;
+    if ((u64)dataOff + (u64)stride * (u64)h > (u64)size) {
+        free(tex->Mem); tex->Mem = NULL; free(d);
+        printf("BMP: dados incompletos\\n"); return false;
+    }
 
     for (int y = 0; y < h; y++) {
         int srcRow = topDown ? y : (h - 1 - y);          // BMP normal vem de baixo pra cima
@@ -156,6 +174,10 @@ bool load_bmp(const char *path, GSTEXTURE *tex)
                 // Sem mascara alpha, trata o quarto byte como reservado/opaco.
                 if (alphaMask) a = (u8)((src[x*4+3] * 128u + 127u) / 255u);
             } else {
+                if ((u32)src[x] >= colors) {
+                    free(tex->Mem); tex->Mem = NULL; free(d);
+                    printf("BMP: indice de paleta invalido\\n"); return false;
+                }
                 const u8 *c = pal + src[x] * 4;
                 b = c[0]; g = c[1]; r = c[2];
             }
