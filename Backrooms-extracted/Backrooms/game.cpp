@@ -267,7 +267,6 @@ static void draw_hud(){
     draw_text_left(18,34,0.55f,rgba(0x80,0x80,0x80),"STAMINA");
     draw_text_left(18,52,0.55f,rgba(0x80,0x80,0x80),"R1: CORRER");
     draw_text_left(18,68,0.55f,rgba(0x80,0x80,0x80),"ANALOGICO: MOVER / OLHAR");
-    draw_text_left(18,84,0.55f,rgba(0x80,0x80,0x80),"O: MENU");
 }
 static void draw_ceiling_and_floor(float W,float H){
     const float horizon=H*0.43f;
