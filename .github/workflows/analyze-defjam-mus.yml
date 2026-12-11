@@ -22,33 +22,71 @@ jobs:
           git clone --depth 1 https://github.com/vgmstream/vgmstream.git /tmp/vgmstream
           cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release -DBUILD_CLI=ON -DBUILD_AUDACIOUS=OFF -DBUILD_V123=OFF
           cmake --build /tmp/vgmstream/build --parallel 2
-      - name: Inspect and try to decode uploaded MUS files
+      - name: Split EA MUS sections and try decoding EA files
         shell: bash
         run: |
-          mkdir -p defjam-mus-results
+          mkdir -p defjam-mus-results/sections defjam-mus-results/decoded
+          python3 - <<'PY'
+          import os, glob, struct
+          out = "defjam-mus-results"
+          files = sorted(glob.glob("samples/defjam-mus/*.mus") + glob.glob("samples/defjam-mus/*.MUS"))
+          with open(f"{out}/STATUS.txt", "w") as status:
+              if not files:
+                  status.write("Nenhum arquivo .MUS encontrado.\\n")
+              for path in files:
+                  name = os.path.basename(path)
+                  data = open(path, "rb").read()
+                  status.write(f"\\nArquivo: {name} ({len(data)} bytes)\\n")
+                  if data[:4] == b"SCHl":
+                      pos = 0
+                      count = 0
+                      while pos + 8 <= len(data) and data[pos:pos+4] == b"SCHl":
+                          start = pos
+                          header_size = struct.unpack_from("<I", data, pos+4)[0]
+                          if header_size < 8 or pos + header_size > len(data):
+                              status.write(f"  Header inválido em 0x{pos:X}: {header_size}\\n")
+                              break
+                          pos += header_size
+                          found_end = False
+                          while pos + 8 <= len(data):
+                              tag = data[pos:pos+4]
+                              size = struct.unpack_from("<I", data, pos+4)[0]
+                              if size < 8 or pos + size > len(data):
+                                  status.write(f"  Bloco inválido {tag!r} em 0x{pos:X}: {size}\\n")
+                                  pos = len(data)
+                                  break
+                              pos += size
+                              if tag == b"SCEl":
+                                  found_end = True
+                                  break
+                          if not found_end:
+                              status.write(f"  Seção {count} sem SCEl; interrompido.\\n")
+                              break
+                          count += 1
+                          section = data[start:pos]
+                          dest = f"{out}/sections/{os.path.splitext(name)[0]}-section-{count:03d}.asf"
+                          open(dest, "wb").write(section)
+                          status.write(f"  Seção {count}: offset 0x{start:X}, {len(section)} bytes -> {os.path.basename(dest)}\\n")
+                          pos = (pos + 3) & ~3
+                          while pos < len(data) and data[pos] == 0:
+                              pos += 1
+                      status.write(f"  Total de seções extraídas: {count}\\n")
+                  elif data[:4] == b"BNKl":
+                      dest = f"{out}/sections/{os.path.splitext(name)[0]}.bnk"
+                      open(dest, "wb").write(data)
+                      status.write(f"  Banco BNK identificado e copiado: {os.path.basename(dest)}\\n")
+                  else:
+                      status.write(f"  Assinatura não reconhecida: {data[:4]!r}\\n")
+          PY
           shopt -s nullglob
-          files=(samples/defjam-mus/*.mus samples/defjam-mus/*.MUS)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "Nenhum arquivo .MUS encontrado em samples/defjam-mus/" | tee defjam-mus-results/STATUS.txt
-            exit 0
-          fi
-          for f in "${files[@]}"; do
-            name=$(basename "$f")
-            safe="${name%.*}"
-            {
-              echo "Arquivo: $name"
-              echo "Tamanho: $(stat -c%s "$f") bytes"
-              echo
-              echo "Primeiros 256 bytes (HEX):"
-              xxd -l 256 "$f"
-              echo
-              echo "Strings legíveis:"
-              strings -n 4 "$f" | head -n 80
-            } > "defjam-mus-results/$safe-report.txt"
-            if /tmp/vgmstream/build/cli/vgmstream-cli -o "defjam-mus-results/$safe.wav" "$f" > "defjam-mus-results/$safe-vgmstream.log" 2>&1; then
-              echo "DECODIFICADO: $name" >> defjam-mus-results/STATUS.txt
+          for f in defjam-mus-results/sections/*; do
+            base=$(basename "$f")
+            out="defjam-mus-results/decoded/${base%.*}.wav"
+            log="defjam-mus-results/decoded/${base%.*}-vgmstream.log"
+            if /tmp/vgmstream/build/cli/vgmstream-cli -o "$out" "$f" > "$log" 2>&1; then
+              echo "DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
             else
-              echo "NÃO DECODIFICADO PELO VGMSTREAM: $name" >> defjam-mus-results/STATUS.txt
+              echo "NÃO DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
             fi
           done
       - name: Upload analysis and decoded audio
