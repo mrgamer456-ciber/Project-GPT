@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Def Jam MUS → MP3</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#10131b;color:#eef2ff;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(720px,100%);background:#1a2030;border:1px solid #303b54;border-radius:20px;padding:24px;box-shadow:0 18px 60px #0006}
+h1{margin:0 0 8px;font-size:clamp(25px,6vw,36px)}p{color:#b9c4d9;line-height:1.5}.sub{font-size:14px}
+.drop{display:block;border:2px dashed #536789;border-radius:14px;padding:24px;text-align:center;margin:20px 0;background:#151b29}
+input,button{font:inherit}input[type=file]{max-width:100%}button{border:0;border-radius:12px;padding:13px 18px;background:#6d8cff;color:#081126;font-weight:750;width:100%;margin-top:14px}
+button:disabled{opacity:.45}select,input[type=number]{background:#101725;color:#fff;border:1px solid #46536d;border-radius:9px;padding:9px}
+#status{white-space:pre-wrap;background:#111725;padding:12px;border-radius:10px;margin-top:16px;color:#d4def2;min-height:44px}
+small{color:#91a0ba}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+a{color:#9db4ff}
+</style>
+</head>
+<body><main>
+<h1>🎵 Def Jam MUS → MP3</h1>
+<p>Conversor local para os arquivos de áudio do Def Jam: Fight for NY (PS2). O arquivo é processado no navegador; não é enviado para um servidor.</p>
+<label class="drop">Escolhe um arquivo .MUS<br><br><input id="file" type="file" accept=".mus,.asf,*/*"></label>
+<div class="row"><label>Faixa/seção <input id="sub" type="number" min="1" value="1" style="width:85px"></label><small>Começa pela seção 1. Arquivos MUS podem conter várias seções.</small></div>
+<button id="go" disabled>Converter para MP3</button>
+<div id="status">Aguardando o arquivo…</div>
+<p class="sub"><b>Observação:</b> a conversão depende do decodificador WebAssembly do vgmstream. Se ele ainda não tiver sido compilado pelo GitHub Actions, a página avisará em vez de gerar um MP3 inválido.</p>
+<small>Projeto experimental • Preserve uma cópia dos arquivos originais.</small>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script>
+const fileEl=document.getElementById('file'),go=document.getElementById('go'),status=document.getElementById('status');
+let selected=null;
+fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB':'Aguardando o arquivo…'});
+function wavToMp3(buf){
+ const v=new DataView(buf); if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='RIFF'||String.fromCharCode(...new Uint8Array(buf,8,4))!=='WAVE')throw Error('O decodificador não retornou WAV.');
+ let p=12,ch=2,rate=44100,bits=16,data=null;
+ while(p+8<=buf.byteLength){const id=String.fromCharCode(...new Uint8Array(buf,p,4)),n=v.getUint32(p+4,true);if(id==='fmt '){ch=v.getUint16(p+10,true);rate=v.getUint32(p+12,true);bits=v.getUint16(p+22,true)}if(id==='data'){data=new Uint8Array(buf,p+8,n);break}p+=8+n+(n&1)}
+ if(!data||bits!==16)throw Error('WAV sem dados PCM 16-bit compatíveis.');
+ const samples=data.length/(2*ch),left=new Int16Array(samples),right=ch>1?new Int16Array(samples):left;
+ const dv=new DataView(data.buffer,data.byteOffset,data.byteLength);for(let i=0;i<samples;i++){left[i]=dv.getInt16((i*ch)*2,true);if(ch>1)right[i]=dv.getInt16((i*ch+1)*2,true)}
+ const enc=new lamejs.Mp3Encoder(ch,rate,192),parts=[],frame=1152;
+ for(let i=0;i<samples;i+=frame){const l=left.subarray(i,Math.min(i+frame,samples)),r=ch>1?right.subarray(i,Math.min(i+frame,samples)):l;const out=ch>1?enc.encodeBuffer(l,r):enc.encodeBuffer(l);if(out.length)parts.push(new Uint8Array(out))}
+ const tail=enc.flush();if(tail.length)parts.push(new Uint8Array(tail));return new Blob(parts,{type:'audio/mpeg'});
+}
+go.addEventListener('click',async()=>{
+ if(!selected)return;go.disabled=true;
+ try{
+  status.textContent='Carregando o decodificador…';
+  if(!window.Module||!Module.FS||!Module.callMain)throw Error('Decodificador WASM ainda não foi publicado. Aguarde a compilação do GitHub Actions.');
+  const bytes=new Uint8Array(await selected.arrayBuffer()),inName='/input.mus',outName='/output.wav';
+  try{Module.FS.unlink(inName)}catch{} try{Module.FS.unlink(outName)}catch{}
+  Module.FS.writeFile(inName,bytes);
+  const sub=Math.max(1,Number(document.getElementById('sub').value)||1);
+  status.textContent='Decodificando a seção '+sub+'…';
+  Module.callMain(['-s',String(sub),'-o',outName,inName]);
+  const wav=Module.FS.readFile(outName);status.textContent='Convertendo WAV para MP3…';
+  const mp3=wavToMp3(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
+  const url=URL.createObjectURL(mp3),a=document.createElement('a');a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+sub+'.mp3';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent='Concluído! O MP3 foi enviado para os downloads.';
+ }catch(e){status.textContent='Não foi possível converter: '+(e&&e.message?e.message:String(e));}
+ finally{go.disabled=!selected}
+});
+</script>
+<script src="./wasm/vgmstream-cli.js"></script>
+</body></html>
