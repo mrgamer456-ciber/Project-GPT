@@ -1,0 +1,60 @@
+name: Analyze Def Jam MUS uploads
+on:
+  push:
+    paths:
+      - "samples/defjam-mus/**"
+      - ".github/workflows/analyze-defjam-mus.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libvorbis-dev libmpg123-dev libopusfile-dev libgme-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev
+      - name: Build vgmstream CLI
+        run: |
+          git clone --depth 1 https://github.com/vgmstream/vgmstream.git /tmp/vgmstream
+          cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release -DBUILD_VGMSTREAM_CLI=ON
+          cmake --build /tmp/vgmstream/build --parallel 2
+      - name: Inspect and try to decode uploaded MUS files
+        shell: bash
+        run: |
+          mkdir -p defjam-mus-results
+          shopt -s nullglob
+          files=(samples/defjam-mus/*.mus samples/defjam-mus/*.MUS)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Nenhum arquivo .MUS encontrado em samples/defjam-mus/" | tee defjam-mus-results/STATUS.txt
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            name=$(basename "$f")
+            safe="${name%.*}"
+            {
+              echo "Arquivo: $name"
+              echo "Tamanho: $(stat -c%s "$f") bytes"
+              echo
+              echo "Primeiros 256 bytes (HEX):"
+              xxd -l 256 "$f"
+              echo
+              echo "Strings legíveis:"
+              strings -n 4 "$f" | head -n 80
+            } > "defjam-mus-results/$safe-report.txt"
+            if /tmp/vgmstream/build/vgmstream-cli -o "defjam-mus-results/$safe.wav" "$f" > "defjam-mus-results/$safe-vgmstream.log" 2>&1; then
+              echo "DECODIFICADO: $name" >> defjam-mus-results/STATUS.txt
+            else
+              echo "NÃO DECODIFICADO PELO VGMSTREAM: $name" >> defjam-mus-results/STATUS.txt
+            fi
+          done
+      - name: Upload analysis and decoded audio
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: defjam-mus-analysis
+          path: defjam-mus-results/
+          if-no-files-found: warn
