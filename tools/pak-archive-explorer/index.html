@@ -23,7 +23,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091020;border:1px so
 <div class="panel"><h2>Resumo</h2><div class="grid" id="stats"></div><p id="note"></p></div>
 <div class="panel"><h2>Conteúdo reconhecido</h2><div class="scroll"><table><thead><tr><th>#</th><th>Nome / entrada</th><th>Offset</th><th>Tamanho</th><th>Validação</th></tr></thead><tbody id="entries"></tbody></table></div><p id="entryNote"></p></div>
 <div class="panel"><h2>Textos encontrados</h2><pre id="strings">—</pre></div>
-<div class="panel"><h2>Prévia hexadecimal</h2><pre id="hex">—</pre><button id="copy">Copiar HEX</button><button id="report" class="primary">Baixar relatório TXT</button><button id="clear">Limpar</button></div>
+<div class="panel"><h2>Prévia hexadecimal</h2><pre id="hex">—</pre><button id="copy">Copiar HEX</button><button id="report" class="primary">Baixar relatório TXT</button><button id="extract" class="primary" hidden>Extrair conteúdo P2PK (ZIP)</button><button id="clear">Limpar</button></div>
 </section>
 </main>
 <script>
@@ -35,7 +35,15 @@ function addStat(k,v){const d=document.createElement('div');d.className='stat';c
 function parse(buffer,name){
  const b=new Uint8Array(buffer),v=new DataView(buffer),ascii=(a,n)=>String.fromCharCode(...b.slice(a,a+n));
  let format='Desconhecido',details='Não reconheci uma estrutura conhecida pelo cabeçalho.',entries=[];const unitySignature=ascii(0,Math.min(8,b.length)).split('\0')[0];
- if(b.length>=12&&ascii(0,4)==='PACK'){
+ let isP2PK=false;
+ if(b.length>=16&&ascii(0,4)==='P2PK'){
+  format='P2PK (arquivo do PS2-GMOD)';isP2PK=true;
+  const count=u32(v,4),dirEnd=16+count*64;
+  details='Contêiner P2PK: cabeçalho de 16 bytes e diretório com entradas de 64 bytes (caminho de 52 bytes + offset + tamanho + reservado).';
+  if(count<=100000&&dirEnd<=b.length){
+   for(let i=0;i<count;i++){let p=16+i*64;entries.push({name:safeName(b.slice(p,p+52)),offset:u32(v,p+52),size:u32(v,p+56)});}
+  } else details+=' O diretório declarado parece inválido ou incompleto.';
+ } else if(b.length>=12&&ascii(0,4)==='PACK'){
   format='Quake PACK';const off=u32(v,4),len=u32(v,8),count=Math.floor(len/64);
   details='Arquivo PACK clássico: diretório com entradas de 64 bytes (nome de 56 bytes + offset + tamanho).';
   if(off<=b.length&&len<=b.length-off&&len%64===0&&count<100000){for(let i=0;i<count;i++){let p=off+i*64;entries.push({name:safeName(b.slice(p,p+56)),offset:u32(v,p+56),size:u32(v,p+60)});}}
@@ -63,7 +71,7 @@ function parse(buffer,name){
  let lines=[];for(let i=0;i<Math.min(b.length,512);i+=16){let chunk=b.slice(i,i+16);let hx=[...chunk].map(x=>x.toString(16).padStart(2,'0')).join(' ').padEnd(47);let tx=[...chunk].map(x=>x>=32&&x<=126?String.fromCharCode(x):'.').join('');lines.push(i.toString(16).padStart(8,'0')+'  '+hx+'  '+tx)}
  $('hex').textContent=lines.join('\n')||'(arquivo vazio)';
  reportText='PAK & Archive Explorer\nArquivo: '+name+'\nFormato: '+format+'\nTamanho: '+b.length+' bytes\nDetalhes: '+details+'\nEntradas: '+entries.length+'\n\n'+entries.slice(0,500).map((e,i)=>(i+1)+'. '+e.name+' | offset '+e.offset+' | '+e.size+' bytes | '+(e.valid?'OK':'FORA DOS LIMITES')).join('\n')+'\n\nTextos encontrados (primeiro 1 MiB; máximo 250):\n'+strings.join('\n')+(stringsLimited?'\n[Resultado limitado.]':'');
- current=b;$('results').classList.remove('hidden');$('status').textContent='Análise concluída.';
+ current=b;$('extract').hidden=!isP2PK;$('results').classList.remove('hidden');$('status').textContent='Análise concluída.';
 }
 function load(file){if(!file)return;$('status').textContent='Lendo '+file.name+'…';const r=new FileReader();r.onload=()=>parse(r.result,file.name);r.onerror=()=>$('status').textContent='Não foi possível ler o arquivo.';r.readAsArrayBuffer(file)}
 $('drop').addEventListener('click',e=>{if(e.target.tagName!=='INPUT')$('file').click()});
@@ -73,5 +81,44 @@ $('file').addEventListener('change',e=>load(e.target.files[0]));
 $('drop').addEventListener('drop',e=>load(e.dataTransfer.files[0]));
 $('copy').onclick=()=>{if(current)navigator.clipboard.writeText($('hex').textContent).then(()=>$('status').textContent='HEX copiado.').catch(()=>$('status').textContent='Cópia não permitida neste navegador.')};
 $('report').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([reportText],{type:'text/plain;charset=utf-8'}));a.href=u;a.download='relatorio-arquivo.txt';a.click();URL.revokeObjectURL(u)};
+
+function crc32(bytes){let c=0xffffffff;for(let i=0;i<bytes.length;i++){c^=bytes[i];for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+function zipStore(files){
+ const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+ for(const f of files){
+  const name=enc.encode(f.name),data=f.data,crc=crc32(data);
+  if(data.length>0xffffffff||offset>0xffffffff)throw new Error('Arquivo grande demais para ZIP clássico.');
+  const h=new Uint8Array(30+name.length),d=new DataView(h.buffer);
+  d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(6,0x0800,true);d.setUint16(8,0,true);
+  d.setUint32(14,crc,true);d.setUint32(18,data.length,true);d.setUint32(22,data.length,true);d.setUint16(26,name.length,true);h.set(name,30);
+  parts.push(h,data);const c=new Uint8Array(46+name.length),v=new DataView(c.buffer);
+  v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x0800,true);v.setUint16(10,0,true);
+  v.setUint32(16,crc,true);v.setUint32(20,data.length,true);v.setUint32(24,data.length,true);v.setUint16(28,name.length,true);v.setUint32(42,offset,true);c.set(name,46);
+  central.push(c);offset+=h.length+data.length;
+ }
+ const centralSize=central.reduce((n,x)=>n+x.length,0),end=new Uint8Array(22),e=new DataView(end.buffer);
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+ return new Blob([...parts,...central,end],{type:'application/zip'});
+}
+$('extract').onclick=()=>{
+ if(!current)return;
+ try{
+  const view=new DataView(current.buffer,current.byteOffset,current.byteLength),count=view.getUint32(4,true),files=[];
+  if(count>65535)throw new Error('O ZIP suporta até 65.535 entradas nesta versão.');
+  let total=0;
+  for(let i=0;i<count;i++){
+   const p=16+i*64,name=safeName(current.slice(p,p+52)),off=view.getUint32(p+52,true),size=view.getUint32(p+56,true);
+   const clean=name.replace(/\\/g,'/'),segments=clean.split('/');
+   if(!name||clean.startsWith('/')||segments.includes('..'))throw new Error('Caminho inseguro no PAK: '+name);
+   if(off>current.length||size>current.length-off)throw new Error('Entrada fora dos limites: '+name);
+   total+=size;if(total>512*1024*1024)throw new Error('Extração acima de 512 MiB bloqueada para proteger a memória do navegador.');
+   files.push({name:clean,data:current.slice(off,off+size)});
+  }
+  const blob=zipStore(files),a=document.createElement('a'),u=URL.createObjectURL(blob);
+  a.href=u;a.download='P2PK-extraido.zip';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  $('status').textContent='ZIP gerado com '+files.length+' arquivos.';
+ }catch(err){$('status').textContent='Falha na extração: '+err.message;}
+};
+
 $('clear').onclick=()=>{current=null;reportText='';$('results').classList.add('hidden');$('file').value='';$('status').textContent='Aguardando arquivo…'};
 </script></body></html>
