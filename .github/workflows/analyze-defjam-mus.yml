@@ -20,7 +20,7 @@ jobs:
       - name: Build vgmstream CLI
         run: |
           git clone --depth 1 https://github.com/vgmstream/vgmstream.git /tmp/vgmstream
-          cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release -DBUILD_VGMSTREAM_CLI=ON
+          cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/vgmstream/build --parallel 2
       - name: Inspect and try to decode uploaded MUS files
         shell: bash
@@ -45,7 +45,7 @@ jobs:
               echo "Strings legíveis:"
               strings -n 4 "$f" | head -n 80
             } > "defjam-mus-results/$safe-report.txt"
-            if /tmp/vgmstream/build/vgmstream-cli -o "defjam-mus-results/$safe.wav" "$f" > "defjam-mus-results/$safe-vgmstream.log" 2>&1; then
+            if /tmp/vgmstream/build/cli/vgmstream-cli -o "defjam-mus-results/$safe.wav" "$f" > "defjam-mus-results/$safe-vgmstream.log" 2>&1; then
               echo "DECODIFICADO: $name" >> defjam-mus-results/STATUS.txt
             else
               echo "NÃO DECODIFICADO PELO VGMSTREAM: $name" >> defjam-mus-results/STATUS.txt
