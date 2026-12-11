@@ -29,7 +29,7 @@ a{color:#9db4ff}
 <script>
 const fileEl=document.getElementById('file'),go=document.getElementById('go'),status=document.getElementById('status');
 let selected=null;
-fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB':'Aguardando o arquivo…'});
+fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected||!window.vgmstreamReady;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB':'Aguardando o arquivo…'});
 function wavToMp3(buf){
  const v=new DataView(buf); if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='RIFF'||String.fromCharCode(...new Uint8Array(buf,8,4))!=='WAVE')throw Error('O decodificador não retornou WAV.');
  let p=12,ch=2,rate=44100,bits=16,data=null;
@@ -45,7 +45,7 @@ go.addEventListener('click',async()=>{
  if(!selected)return;go.disabled=true;
  try{
   status.textContent='Carregando o decodificador…';
-  if(!window.Module||!Module.FS||!Module.callMain)throw Error('Decodificador WASM ainda não foi publicado. Aguarde a compilação do GitHub Actions.');
+  if(!window.Module||!Module.FS||!Module.callMain)throw Error('O decodificador ainda está inicializando. Aguarde alguns segundos e tente novamente.');
   const bytes=new Uint8Array(await selected.arrayBuffer()),inName='/input.mus',outName='/output.wav';
   try{Module.FS.unlink(inName)}catch{} try{Module.FS.unlink(outName)}catch{}
   Module.FS.writeFile(inName,bytes);
@@ -57,8 +57,22 @@ go.addEventListener('click',async()=>{
   const url=URL.createObjectURL(mp3),a=document.createElement('a');a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+sub+'.mp3';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   status.textContent='Concluído! O MP3 foi enviado para os downloads.';
  }catch(e){status.textContent='Não foi possível converter: '+(e&&e.message?e.message:String(e));}
- finally{go.disabled=!selected}
+ finally{go.disabled=!selected||!window.vgmstreamReady}
 });
 </script>
-<script src="./wasm/vgmstream-cli.js"></script>
+<script>
+window.vgmstreamReady=false;
+window.Module={
+ noInitialRun:true,
+ noExitRuntime:true,
+ onRuntimeInitialized:function(){
+  window.vgmstreamReady=!!(window.Module.FS&&window.Module.callMain);
+  status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha um arquivo .MUS.':'O decodificador iniciou, mas faltam funções necessárias.';
+  go.disabled=!selected||!window.vgmstreamReady;
+ },
+ print:function(t){console.log('[vgmstream]',t)},
+ printErr:function(t){console.warn('[vgmstream]',t)}
+};
+</script>
+<script src="./wasm/vgmstream-cli.js" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
 </body></html>
