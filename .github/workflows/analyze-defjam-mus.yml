@@ -81,12 +81,24 @@ jobs:
           shopt -s nullglob
           for f in defjam-mus-results/sections/*; do
             base=$(basename "$f")
-            out="defjam-mus-results/decoded/${base%.*}.wav"
-            log="defjam-mus-results/decoded/${base%.*}-vgmstream.log"
-            if /tmp/vgmstream/build/cli/vgmstream-cli -o "$out" "$f" > "$log" 2>&1; then
-              echo "DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
+            if [[ "$base" == "loading0.bnk" ]]; then
+              for stream in $(seq 1 8); do
+                out="defjam-mus-results/decoded/loading0-stream-\${stream}.wav"
+                log="defjam-mus-results/decoded/loading0-stream-\${stream}-vgmstream.log"
+                if /tmp/vgmstream/build/cli/vgmstream-cli -s "$stream" -o "$out" "$f" > "$log" 2>&1; then
+                  echo "DECODIFICADO: loading0.bnk stream $stream" >> defjam-mus-results/STATUS.txt
+                else
+                  echo "FALHA: loading0.bnk stream $stream" >> defjam-mus-results/STATUS.txt
+                fi
+              done
             else
-              echo "NÃO DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
+              out="defjam-mus-results/decoded/\${base%.*}.wav"
+              log="defjam-mus-results/decoded/\${base%.*}-vgmstream.log"
+              if /tmp/vgmstream/build/cli/vgmstream-cli -o "$out" "$f" > "$log" 2>&1; then
+                echo "DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
+              else
+                echo "NÃO DECODIFICADO: $base" >> defjam-mus-results/STATUS.txt
+              fi
             fi
           done
       - name: Upload analysis and decoded audio
