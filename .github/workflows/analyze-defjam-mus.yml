@@ -20,7 +20,7 @@ jobs:
       - name: Build vgmstream CLI
         run: |
           git clone --depth 1 https://github.com/vgmstream/vgmstream.git /tmp/vgmstream
-          cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release
+          cmake -S /tmp/vgmstream -B /tmp/vgmstream/build -DCMAKE_BUILD_TYPE=Release -DBUILD_CLI=ON -DBUILD_AUDACIOUS=OFF -DBUILD_V123=OFF
           cmake --build /tmp/vgmstream/build --parallel 2
       - name: Inspect and try to decode uploaded MUS files
         shell: bash
