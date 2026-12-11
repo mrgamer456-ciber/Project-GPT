@@ -1,0 +1,35 @@
+name: Build Def Jam MUS converter decoder
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/defjam-mus-converter/**"
+      - ".github/workflows/build-defjam-mus-converter.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - name: Get vgmstream source
+        run: git clone --depth 1 https://github.com/vgmstream/vgmstream.git /tmp/vgmstream
+      - name: Build WebAssembly CLI
+        run: |
+          cd /tmp/vgmstream
+          mkdir embuild
+          cd embuild
+          emcmake cmake .. -DCMAKE_BUILD_TYPE=Release
+          emmake make -j2
+      - name: Copy WebAssembly files into tool
+        run: |
+          mkdir -p tools/defjam-mus-converter/wasm
+          cp /tmp/vgmstream/embuild/cli/vgmstream-cli.js tools/defjam-mus-converter/wasm/
+          cp /tmp/vgmstream/embuild/cli/vgmstream-cli.wasm tools/defjam-mus-converter/wasm/
+      - name: Commit generated decoder
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add tools/defjam-mus-converter/wasm
+          if git diff --cached --quiet; then echo "No generated files changed"; else git commit -m "Build Def Jam MUS WebAssembly decoder"; git push; fi
