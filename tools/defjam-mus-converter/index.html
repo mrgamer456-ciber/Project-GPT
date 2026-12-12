@@ -134,8 +134,8 @@ window.Module={
   status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha um arquivo .MUS.':'O decodificador iniciou, mas faltam funções necessárias.';
   go.disabled=!selected||!window.vgmstreamReady;
  },
- print:function(t){console.log('[vgmstream]',t)},
- printErr:function(t){console.warn('[vgmstream]',t)}
+ print:function(t){vgmLogs.push(String(t));console.log('[vgmstream]',t)},
+ printErr:function(t){vgmLogs.push(String(t));console.warn('[vgmstream]',t)}
 };
 </script>
 <script src="./wasm/vgmstream-cli.js?v=20261212-fix2" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
