@@ -63,6 +63,8 @@ static void soundInit(){
  char p[300];make_path(p,sizeof(p),"DATA/Nextbot/Obama/Song/Obama.wav");readWav(p,&obamaPcm,&obamaSamples);
  make_path(p,sizeof(p),"DATA/Nextbot/Michael/Song/Michael.wav");readWav(p,&michaelPcm,&michaelSamples);
 }
+struct Enemy{float x,y,speed;int kind,wait;};
+static Enemy enemy[2];
 static void audioUpdate(float nearest,bool dash,bool moving){
  static s16 mix[512];
  int active=-1;
