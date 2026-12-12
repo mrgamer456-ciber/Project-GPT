@@ -10,6 +10,9 @@ for (let i = 0; i < scripts.length; i++) {
   try { new Function(scripts[i]); }
   catch (error) { throw new Error("Inline script " + (i + 1) + " has invalid JavaScript: " + error.message); }
 }
-if (!html.includes("./lame.min.js")) throw new Error("Local LAME encoder is not included.");
-if (!html.includes("outRate=44100")) throw new Error("MP3 resampling for unsupported game sample rates is missing.");
+if (!html.includes("MUS → WAV")) throw new Error("MUS-to-WAV interface is missing.");
+if (!html.includes("EAMus.extractSection")) throw new Error("Individual SCHl section extraction is missing.");
+if (!html.includes("input.asf")) throw new Error("EA SCHl compatibility extension is missing.");
+if (!html.includes("audio/wav")) throw new Error("WAV output is missing.");
+if (html.includes("wavToMp3")) throw new Error("Old MP3 conversion code should be removed.");
 console.log("Converter HTML scripts passed syntax checks.");
