@@ -21,13 +21,13 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 
 <section class="panel">
 <h2>WAV → MUS</h2>
-<p class="sub">Substitui o áudio de uma seção do MAIN.MUS por um WAV. Para preservar a estrutura original, o WAV precisa ter exatamente a mesma duração da seção selecionada.</p>
+<p class="sub">Substitui o áudio de uma seção ou da trilha completa do MAIN.MUS. Escolha “Todas as seções” quando seu WAV tiver a duração da trilha inteira.</p>
 <label class="drop">1. Arquivo MAIN.MUS original<br><input id="musSource" type="file" accept=".mus"></label>
 <label class="drop">2. Áudio WAV PCM16 — 36.000 Hz, mono ou estéreo<br><input id="wavSource" type="file" accept=".wav,audio/wav"></label>
 <div class="row"><label for="musSection">Seção:</label><select id="musSection" disabled><option value="">Carregue o MAIN.MUS</option></select></div>
 <button id="encodeGo" disabled>Gerar MUS com áudio novo</button>
 <div id="encodeStatus" class="status">Aguardando os arquivos…</div>
-<p class="sub"><b>Limites desta versão:</b> substituição de uma seção por vez, sem alterar sua duração. Faça uma cópia de segurança do MAIN.MUS original. A página verifica a estrutura e os tamanhos dos blocos antes de liberar o arquivo.</p>
+<p class="sub"><b>Limites desta versão:</b> não altera a duração original das seções. A trilha completa é substituída seção por seção, preservando os tamanhos do arquivo. Faça uma cópia de segurança do MAIN.MUS original. A página verifica a estrutura e os tamanhos dos blocos antes de liberar o arquivo.</p>
 </section>
 
 <section class="panel">
@@ -42,7 +42,7 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 <small>Projeto experimental • A reprodução final no PS2 ainda precisa ser confirmada no console.</small>
 </main>
 
-<script src="./ea_mus_browser.js"></script>
+<script src="./ea_mus_browser.js?v=20261212-fix2"></script>
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
 <script>
 const musSource=document.getElementById('musSource');
@@ -80,7 +80,7 @@ encodeGo.addEventListener('click',async()=>{
     const musFile=musSource.files[0],wavFile=wavSource.files[0],index=Number(musSection.value);
     encodeStatus.textContent='Codificando áudio… isso pode levar um pouco dependendo do tamanho da seção.';
     const result=await EAMus.replaceSection(await musFile.arrayBuffer(),await wavFile.arrayBuffer(),index,(done,total)=>{
-      encodeStatus.textContent='Codificando seção '+(index+1)+'… bloco '+done+' de '+total;
+      encodeStatus.textContent='Codificando '+(index===-1?'trilha completa':'seção '+(index+1))+'… bloco '+done+' de '+total;
     });
     const blob=new Blob([result.bytes],{type:'application/octet-stream'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -93,7 +93,7 @@ encodeGo.addEventListener('click',async()=>{
 
 const fileEl=document.getElementById('file'),go=document.getElementById('go'),status=document.getElementById('status');
 let selected=null;
-fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected||!window.vgmstreamReady;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB':'Aguardando o arquivo…'});
+fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected||!window.vgmstreamReady;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB'+(window.vgmstreamReady?' • decodificador pronto':' • aguardando decodificador'):'Aguardando o arquivo…'});
 function wavToMp3(buf){
  const v=new DataView(buf);if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='RIFF'||String.fromCharCode(...new Uint8Array(buf,8,4))!=='WAVE')throw Error('O decodificador não retornou WAV.');
  let p=12,ch=2,rate=44100,bits=16,data=null;
@@ -105,7 +105,7 @@ function wavToMp3(buf){
  for(let i=0;i<samples;i+=frame){const l=left.subarray(i,Math.min(i+frame,samples)),r=ch>1?right.subarray(i,Math.min(i+frame,samples)):l;const out=ch>1?enc.encodeBuffer(l,r):enc.encodeBuffer(l);if(out.length)parts.push(new Uint8Array(out))}
  const tail=enc.flush();if(tail.length)parts.push(new Uint8Array(tail));return new Blob(parts,{type:'audio/mpeg'});
 }
-go.addEventListener('click',async()=>{
+let vgmLogs=[];\ngo.addEventListener('click',async()=>{
  if(!selected)return;go.disabled=true;
  try{
   status.textContent='Carregando o decodificador…';
@@ -116,11 +116,11 @@ go.addEventListener('click',async()=>{
   const sub=Math.max(1,Number(document.getElementById('sub').value)||1);
   status.textContent='Decodificando a seção '+sub+'…';
   Module.callMain(['-s',String(sub),'-o',outName,inName]);
-  const wav=Module.FS.readFile(outName);status.textContent='Convertendo WAV para MP3…';
+  const wav=Module.FS.readFile(outName);if(!wav||wav.length<44)throw Error('O vgmstream não gerou um WAV válido. '+vgmLogs.slice(-8).join(' | '));status.textContent='Convertendo WAV para MP3…';
   const mp3=wavToMp3(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
   const url=URL.createObjectURL(mp3),a=document.createElement('a');a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+sub+'.mp3';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   status.textContent='Concluído! O MP3 foi enviado para os downloads.';
- }catch(e){status.textContent='Não foi possível converter: '+(e&&e.message?e.message:String(e))}
+ }catch(e){status.textContent='Não foi possível converter: '+(e&&e.message?e.message:String(e))+(vgmLogs.length?'\\nDetalhes do vgmstream: '+vgmLogs.slice(-10).join('\\n'):'')}
  finally{go.disabled=!selected||!window.vgmstreamReady}
 });
 </script>
@@ -138,5 +138,5 @@ window.Module={
  printErr:function(t){console.warn('[vgmstream]',t)}
 };
 </script>
-<script src="./wasm/vgmstream-cli.js" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
+<script src="./wasm/vgmstream-cli.js?v=20261212-fix2" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
 </body></html>
