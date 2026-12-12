@@ -32,7 +32,7 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 
 <section class="panel">
 <h2>MUS → WAV</h2>
-<p class="sub">Abre MAIN.MUS e LOADING0.MUS, separa as seções EA SCHl e exporta a seção escolhida como WAV PCM.</p>
+<p class="sub">Lê as seções EA SCHl do MAIN.MUS e os bancos EA BNKl (como o LOADING0.MUS). No BNKl, extrai todas as faixas internas para WAV em um ZIP.</p>
 <label class="drop">Escolha um arquivo .MUS<br><input id="file" type="file" accept=".mus,.asf"></label>
 <div class="row"><label for="sub">Seção do arquivo:</label><select id="sub" disabled><option value="">Carregue um MUS</option></select><small id="decodeInfo">Cada seção será exportada em um WAV separado.</small></div>
 <button id="go" disabled>Converter seção para WAV</button>
@@ -93,27 +93,90 @@ encodeGo.addEventListener('click',async()=>{
 const fileEl=document.getElementById('file'),go=document.getElementById('go'),status=document.getElementById('status');
 const subSelect=document.getElementById('sub'),decodeInfo=document.getElementById('decodeInfo');
 let selected=null,decodedMus=null,vgmLogs=[];
+function parseEABank(input){
+ const b=input instanceof Uint8Array?input:new Uint8Array(input);
+ if(b.length<20)throw Error('Cabeçalho BNK incompleto.');
+ const magic=String.fromCharCode(...b.slice(0,4));
+ if(magic!=='BNKl'&&magic!=='BNKb')throw Error('Assinatura BNK não reconhecida.');
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength),le=magic==='BNKl';
+ const version=b[4],count=v.getUint16(6,le);
+ const tableOffset=version===2?12:(version===4||version===5?20:0);
+ if(!tableOffset)throw Error('Versão BNK não suportada: '+version+'.');
+ if(!count||count>2048||tableOffset+count*4>b.length)throw Error('Tabela de faixas BNK inválida.');
+ const tracks=[];
+ for(let i=0;i<count;i++){
+  const entry=tableOffset+i*4,relative=v.getUint32(entry,le);
+  if(!relative)continue;
+  const header=entry+relative;
+  if(header<0||header+2>b.length)throw Error('Ponteiro inválido na faixa '+(i+1)+'.');
+  const tag=String.fromCharCode(b[header],b[header+1]);
+  if(tag!=='PT'&&tag!=='GS')throw Error('Cabeçalho de áudio inesperado na faixa '+(i+1)+': '+tag+'.');
+  tracks.push({slot:i+1,header});
+ }
+ if(!tracks.length)throw Error('O BNK não contém faixas com cabeçalho de áudio.');
+ return {magic,version,slots:count,tracks};
+}
+function crc32(bytes){
+ let c=0xffffffff;
+ for(let i=0;i<bytes.length;i++){
+  c^=bytes[i];
+  for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);
+ }
+ return (c^0xffffffff)>>>0;
+}
+function makeZip(files){
+ const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;
+ for(const file of files){
+  const name=enc.encode(file.name),data=file.data,crc=crc32(data);
+  const local=new Uint8Array(30+name.length),lv=new DataView(local.buffer);
+  lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);
+  lv.setUint16(8,0,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);
+  lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);local.set(name,30);
+  locals.push(local,data); 
+  const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+  cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint32(16,crc,true);
+  cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+  cv.setUint16(28,name.length,true);cv.setUint32(42,offset,true);central.set(name,46);
+  centrals.push(central);offset+=local.length+data.length;
+ }
+ const centralSize=centrals.reduce((n,x)=>n+x.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);
+ ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);
+ ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+ return new Blob([...locals,...centrals,end],{type:'application/zip'});
+}
 function refreshDecodeButton(){go.disabled=!(selected&&decodedMus&&subSelect.value!==''&&window.vgmstreamReady)}
 fileEl.addEventListener('change',async()=>{
  selected=fileEl.files[0]||null;decodedMus=null;subSelect.disabled=true;
- subSelect.innerHTML='<option value="">Lendo MUS…</option>';refreshDecodeButton();
+ subSelect.innerHTML='<option value="">Lendo arquivo…</option>';refreshDecodeButton();
  if(!selected){status.textContent='Aguardando o arquivo…';subSelect.innerHTML='<option value="">Carregue um MUS</option>';return}
  try{
-  const data=await selected.arrayBuffer();
-  decodedMus=EAMus.parseMus(data);
+  const data=new Uint8Array(await selected.arrayBuffer());
+  const magic=String.fromCharCode(...data.slice(0,4));
   subSelect.innerHTML='';
-  decodedMus.sections.forEach(section=>{
-   const opt=document.createElement('option');opt.value=String(section.index);
-   opt.textContent='Seção '+(section.index+1)+' • '+section.duration.toFixed(3)+' s • '+section.samples+' amostras';
-   subSelect.appendChild(opt);
-  });
-  subSelect.disabled=false;
-  decodeInfo.textContent=decodedMus.sections.length+' seções reconhecidas • escolha uma para exportar.';
-  status.textContent=selected.name+' reconhecido: '+decodedMus.sections.length+' seções SCHl. Escolha uma seção e converta para WAV.';
+  if(magic==='BNKl'||magic==='BNKb'){
+   const bank=parseEABank(data);decodedMus={kind:'bnk',bytes:data,bank};
+   const opt=document.createElement('option');opt.value='-1';
+   opt.textContent='Todas as '+bank.tracks.length+' faixas • exportar WAV em ZIP';
+   subSelect.appendChild(opt);subSelect.disabled=false;
+   decodeInfo.textContent=bank.tracks.length+' faixas de áudio detectadas no banco EA BNK.';
+   status.textContent=selected.name+' reconhecido: banco '+bank.magic+', versão '+bank.version+', '+bank.tracks.length+' faixas válidas. O vgmstream vai decodificar cada faixa separadamente.';
+  }else{
+   const parsed=EAMus.parseMus(data);decodedMus={kind:'schl',bytes:data,sections:parsed.sections};
+   subSelect.innerHTML='';
+   parsed.sections.forEach(section=>{
+    const opt=document.createElement('option');opt.value=String(section.index);
+    opt.textContent='Seção '+(section.index+1)+' • '+section.duration.toFixed(3)+' s • '+section.samples+' amostras';
+    subSelect.appendChild(opt);
+   });
+   subSelect.disabled=false;
+   decodeInfo.textContent=parsed.sections.length+' seções SCHl reconhecidas • escolha uma para exportar.';
+   status.textContent=selected.name+' reconhecido: '+parsed.sections.length+' seções SCHl. Escolha uma seção e converta para WAV.';
+  }
  }catch(error){
   decodedMus=null;subSelect.innerHTML='<option value="">MUS não reconhecido</option>';
-  status.textContent='Não consegui ler a estrutura SCHl deste MUS: '+error.message;
-  decodeInfo.textContent='O arquivo precisa conter seções EA SCHl.';
+  status.textContent='Não consegui ler o arquivo: '+error.message;
+  decodeInfo.textContent='Formatos reconhecidos: EA SCHl e EA BNKl compatível.';
  }
  refreshDecodeButton();
 });
@@ -123,41 +186,63 @@ go.addEventListener('click',async()=>{
  go.disabled=true;vgmLogs=[];
  try{
   if(!window.Module||!Module.FS||!Module.callMain)throw Error('O decodificador ainda está inicializando. Aguarde e tente novamente.');
-  const index=Number(subSelect.value),sectionBytes=EAMus.extractSection(decodedMus.bytes,index);
-  const inName='/input.asf',outName='/output.wav';
-  try{Module.FS.unlink(inName)}catch{}try{Module.FS.unlink(outName)}catch{}
-  status.textContent='Preparando seção '+(index+1)+' para o vgmstream…';
-  Module.FS.writeFile(inName,sectionBytes);
-  const stat=Module.FS.stat(inName);
-  if(stat.size!==sectionBytes.length)throw Error('O arquivo temporário ficou incompleto ('+stat.size+' de '+sectionBytes.length+' bytes).');
-  const check=Module.FS.readFile(inName);
-  if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
-   throw Error('A verificação do arquivo temporário falhou.');
-  status.textContent='Decodificando seção '+(index+1)+' para WAV…';
-  const exitCode=Module.callMain(['-o',outName,inName]);
-  if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream encerrou com código '+exitCode+'. '+vgmLogs.slice(-8).join(' | '));
-  let wav;
-  try{wav=Module.FS.readFile(outName)}catch(e){throw Error('O vgmstream não criou o WAV. '+vgmLogs.slice(-8).join(' | '))}
-  if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
-   throw Error('A saída do vgmstream não é um WAV válido. '+vgmLogs.slice(-8).join(' | '));
-  const blob=new Blob([wav],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+(index+1)+'.wav';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
-  status.textContent='Concluído! Seção '+(index+1)+' exportada como WAV • '+(wav.length/1048576).toFixed(2)+' MB.';
+  if(decodedMus.kind==='bnk'){
+   const inName='/input.bnk',prefix='loading0_track_';
+   for(const name of Module.FS.readdir('/')){
+    if(name.startsWith(prefix)&&name.toLowerCase().endsWith('.wav')){try{Module.FS.unlink('/'+name)}catch{}}
+   }
+   Module.FS.writeFile(inName,decodedMus.bytes);
+   status.textContent='Extraindo '+decodedMus.bank.tracks.length+' faixas do banco BNKl…';
+   const exitCode=Module.callMain(['-S','0','-o','/'+prefix+'?s.wav',inName]);
+   if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream encerrou com código '+exitCode+'. '+vgmLogs.slice(-8).join(' | '));
+   const names=Module.FS.readdir('/').filter(name=>name.startsWith(prefix)&&name.toLowerCase().endsWith('.wav')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   if(names.length!==decodedMus.bank.tracks.length)
+    throw Error('O vgmstream gerou '+names.length+' WAV(s), mas o banco declara '+decodedMus.bank.tracks.length+' faixas. '+vgmLogs.slice(-8).join(' | '));
+   const files=[];
+   for(let i=0;i<names.length;i++){
+    const wav=Module.FS.readFile('/'+names[i]);
+    if(wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
+     throw Error('A faixa '+(i+1)+' não gerou um WAV válido.');
+    files.push({name:'LOADING0_faixa_'+String(i+1).padStart(2,'0')+'.wav',data:new Uint8Array(wav)});
+   }
+   const zip=makeZip(files),url=URL.createObjectURL(zip),a=document.createElement('a');
+   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'-8-faixas-WAV.zip';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   status.textContent='Concluído! '+files.length+' faixas foram decodificadas para WAV e reunidas em um ZIP ('+(zip.size/1048576).toFixed(2)+' MB).';
+  }else{
+   const index=Number(subSelect.value),sectionBytes=EAMus.extractSection(decodedMus.bytes,index);
+   const inName='/input.asf',outName='/output.wav';
+   try{Module.FS.unlink(inName)}catch{}try{Module.FS.unlink(outName)}catch{}
+   status.textContent='Preparando seção '+(index+1)+' para o vgmstream…';
+   Module.FS.writeFile(inName,sectionBytes);
+   const stat=Module.FS.stat(inName);
+   if(stat.size!==sectionBytes.length)throw Error('O arquivo temporário ficou incompleto ('+stat.size+' de '+sectionBytes.length+' bytes).');
+   const check=Module.FS.readFile(inName);
+   if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
+    throw Error('A verificação do arquivo temporário falhou.');
+   status.textContent='Decodificando seção '+(index+1)+' para WAV…';
+   const exitCode=Module.callMain(['-o',outName,inName]);
+   if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream encerrou com código '+exitCode+'. '+vgmLogs.slice(-8).join(' | '));
+   const wav=Module.FS.readFile(outName);
+   if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
+    throw Error('A saída do vgmstream não é um WAV válido. '+vgmLogs.slice(-8).join(' | '));
+   const blob=new Blob([wav],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+(index+1)+'.wav';a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   status.textContent='Concluído! Seção '+(index+1)+' exportada como WAV • '+(wav.length/1048576).toFixed(2)+' MB.';
+  }
  }catch(error){
   status.textContent='Não foi possível converter para WAV: '+(error&&error.message?error.message:String(error))+
    (vgmLogs.length?'\nDetalhes do vgmstream: '+vgmLogs.slice(-10).join('\n'):'');
  }finally{refreshDecodeButton()}
 });
-</script>
-<script>
 window.vgmstreamReady=false;
 window.Module={
  noInitialRun:true,
  noExitRuntime:true,
  onRuntimeInitialized:function(){
   window.vgmstreamReady=!!(window.Module.FS&&window.Module.callMain);
-  status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha MAIN.MUS ou LOADING0.MUS.':'O decodificador iniciou, mas faltam funções necessárias.';
+  status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha MAIN.MUS (SCHl) ou LOADING0.MUS (BNKl).':'O decodificador iniciou, mas faltam funções necessárias.';
   refreshDecodeButton();
  },
  print:function(t){vgmLogs.push(String(t));console.log('[vgmstream]',t)},
