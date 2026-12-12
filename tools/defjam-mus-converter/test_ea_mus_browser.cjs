@@ -69,6 +69,9 @@ function makeFixture(sampleCounts) {
   const sectionB = makeFixture([690, 2408]);
   const multiMus = new Uint8Array(sectionA.length + sectionB.length);
   multiMus.set(sectionA, 0); multiMus.set(sectionB, sectionA.length);
+  const firstExtracted = EAMus.extractSection(multiMus, 0);
+  assert.equal(String.fromCharCode(...firstExtracted.slice(0, 4)), "SCHl");
+  assert.equal(String.fromCharCode(...firstExtracted.slice(-8, -4)), "SCEl");
   const multiParsed = EAMus.parseMus(multiMus);
   assert.equal(multiParsed.sections.length, 2);
   const allSamples = multiParsed.sections.reduce((sum, section) => sum + section.samples, 0);
