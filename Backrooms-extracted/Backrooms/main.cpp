@@ -34,15 +34,16 @@ bool load_bmp(const char *path,GSTEXTURE *t){
  int top=rh<0,ht=top?-rh:rh;
  if(h[0]!='B'||h[1]!='M'||w<1||ht<1||w>1024||ht>1024||hs<40||(bpp!=24&&bpp!=32)||(comp!=0&&!(comp==3&&bpp==32))){free(h);return false;}
  size_t stride=(((size_t)w*bpp+31)/32)*4;if((u64)off+(u64)stride*ht>(u64)sz){free(h);return false;}
- t->Width=w;t->Height=ht;t->PSM=GS_PSM_CT32;t->Filter=GS_FILTER_LINEAR;
- t->Mem=(u32*)memalign(128,gsKit_texture_size_ee(w,ht,GS_PSM_CT32));if(!t->Mem){free(h);return false;}
+ t->Width=(w>256?256:w);t->Height=(ht>256?256:ht);t->PSM=GS_PSM_CT32;t->Filter=GS_FILTER_LINEAR;
+ int tw=t->Width,th=t->Height;
+ t->Mem=(u32*)memalign(128,gsKit_texture_size_ee(tw,th,GS_PSM_CT32));if(!t->Mem){free(h);return false;}
  u32 amask=hs>=56?r32(h+14+52):0;
- for(int y=0;y<ht;y++){int sy=top?y:ht-1-y;const u8*s=h+off+(size_t)sy*stride;u32*d=t->Mem+(size_t)y*w;
-  for(int x=0;x<w;x++){u8 b=s[x*(bpp/8)],g=s[x*(bpp/8)+1],r=s[x*(bpp/8)+2],a=0x80;
-   if(bpp==32&&amask)a=(u8)((s[x*4+3]*128u)/255u);
+ for(int y=0;y<th;y++){int sourceY=(y*ht)/th;int sy=top?sourceY:ht-1-sourceY;const u8*row=h+off+(size_t)sy*stride;u32*d=t->Mem+(size_t)y*tw;
+  for(int x=0;x<tw;x++){int sourceX=(x*w)/tw;const u8*s=row+sourceX*(bpp/8);u8 b=s[0],g=s[1],r=s[2],a=0x80;
+   if(bpp==32&&amask)a=(u8)((s[3]*128u)/255u);
    d[x]=(u32)r|((u32)g<<8)|((u32)b<<16)|((u32)a<<24);
   }}
- free(h);t->Vram=gsKit_vram_alloc(gs,gsKit_texture_size(w,ht,GS_PSM_CT32),GSKIT_ALLOC_USERBUFFER);gsKit_texture_upload(gs,t);free(t->Mem);t->Mem=0;return true;
+ free(h);t->Vram=gsKit_vram_alloc(gs,gsKit_texture_size(tw,th,GS_PSM_CT32),GSKIT_ALLOC_USERBUFFER);gsKit_texture_upload(gs,t);free(t->Mem);t->Mem=0;return true;
 }
 static void initPad(){padInit(0);padPortOpen(0,0,padBuf);int s;do{s=padGetState(0,0);}while(s!=PAD_STATE_STABLE&&s!=PAD_STATE_FINDCTP1);}
 static PadState readPad(){
