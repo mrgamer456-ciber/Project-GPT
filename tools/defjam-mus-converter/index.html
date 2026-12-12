@@ -322,19 +322,26 @@ go.addEventListener('click',async()=>{
     const sectionIndex=indices[part],sectionBytes=EAMus.extractSection(decodedMus.bytes,sectionIndex);
     const inName='/input_section_'+sectionIndex+'.asf',outName='/output_section_'+sectionIndex+'.wav';
     try{Module.FS.unlink(inName)}catch{}try{Module.FS.unlink(outName)}catch{}
-    Module.FS.writeFile(inName,sectionBytes);
-    const stat=Module.FS.stat(inName);
-    if(stat.size!==sectionBytes.length)throw Error('A seção '+(sectionIndex+1)+' ficou incompleta no arquivo temporário.');
-    const check=Module.FS.readFile(inName);
-    if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
-     throw Error('A verificação da seção '+(sectionIndex+1)+' falhou.');
-    status.textContent='Decodificando seção '+(sectionIndex+1)+' de '+indices.length+'…';
-    const exitCode=Module.callMain(['-o',outName,inName]);
-    if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream falhou na seção '+(sectionIndex+1)+': '+vgmLogs.slice(-8).join(' | '));
-    const wav=Module.FS.readFile(outName);
-    if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
-     throw Error('A seção '+(sectionIndex+1)+' não gerou um WAV válido.');
-    wavParts.push(new Uint8Array(wav));
+    try{
+     Module.FS.writeFile(inName,sectionBytes);
+     const stat=Module.FS.stat(inName);
+     if(stat.size!==sectionBytes.length)throw Error('A seção '+(sectionIndex+1)+' ficou incompleta no arquivo temporário.');
+     const check=Module.FS.readFile(inName);
+     if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
+      throw Error('A verificação da seção '+(sectionIndex+1)+' falhou.');
+     status.textContent='Decodificando seção '+(sectionIndex+1)+' de '+indices.length+'…';
+     const exitCode=Module.callMain(['-o',outName,inName]);
+     if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream falhou na seção '+(sectionIndex+1)+': '+vgmLogs.slice(-8).join(' | '));
+     const wav=Module.FS.readFile(outName);
+     if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
+      throw Error('A seção '+(sectionIndex+1)+' não gerou um WAV válido.');
+     wavParts.push(new Uint8Array(wav));
+    }catch(error){
+     throw Error('Falha na seção '+(sectionIndex+1)+' de '+indices.length+': '+error.message);
+    }finally{
+     try{Module.FS.unlink(inName)}catch{}
+     try{Module.FS.unlink(outName)}catch{}
+    }
    }
    const wav=indices.length===1?wavParts[0]:joinPcmWavs(wavParts);
    const blob=new Blob([wav],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');
