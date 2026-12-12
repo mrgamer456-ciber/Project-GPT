@@ -42,8 +42,8 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 <small>Projeto experimental • A reprodução final no PS2 ainda precisa ser confirmada no console.</small>
 </main>
 
-<script src="./ea_mus_browser.js?v=20261212-fix2"></script>
-<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="./ea_mus_browser.js?v=20261212-fix4"></script>
+<script src="./lame.min.js?v=20261212"></script>
 <script>
 const musSource=document.getElementById('musSource');
 const wavSource=document.getElementById('wavSource');
@@ -95,17 +95,45 @@ const fileEl=document.getElementById('file'),go=document.getElementById('go'),st
 let selected=null;
 fileEl.addEventListener('change',()=>{selected=fileEl.files[0]||null;go.disabled=!selected||!window.vgmstreamReady;status.textContent=selected?selected.name+' • '+(selected.size/1048576).toFixed(2)+' MB'+(window.vgmstreamReady?' • decodificador pronto':' • aguardando decodificador'):'Aguardando o arquivo…'});
 function wavToMp3(buf){
- const v=new DataView(buf);if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='RIFF'||String.fromCharCode(...new Uint8Array(buf,8,4))!=='WAVE')throw Error('O decodificador não retornou WAV.');
- let p=12,ch=2,rate=44100,bits=16,data=null;
- while(p+8<=buf.byteLength){const id=String.fromCharCode(...new Uint8Array(buf,p,4)),n=v.getUint32(p+4,true);if(id==='fmt '){ch=v.getUint16(p+10,true);rate=v.getUint32(p+12,true);bits=v.getUint16(p+22,true)}if(id==='data'){data=new Uint8Array(buf,p+8,n);break}p+=8+n+(n&1)}
- if(!data||bits!==16)throw Error('WAV sem dados PCM 16-bit compatíveis.');
- const samples=data.length/(2*ch),left=new Int16Array(samples),right=ch>1?new Int16Array(samples):left;
- const dv=new DataView(data.buffer,data.byteOffset,data.byteLength);for(let i=0;i<samples;i++){left[i]=dv.getInt16((i*ch)*2,true);if(ch>1)right[i]=dv.getInt16((i*ch+1)*2,true)}
- const enc=new lamejs.Mp3Encoder(ch,rate,192),parts=[],frame=1152;
- for(let i=0;i<samples;i+=frame){const l=left.subarray(i,Math.min(i+frame,samples)),r=ch>1?right.subarray(i,Math.min(i+frame,samples)):l;const out=ch>1?enc.encodeBuffer(l,r):enc.encodeBuffer(l);if(out.length)parts.push(new Uint8Array(out))}
- const tail=enc.flush();if(tail.length)parts.push(new Uint8Array(tail));return new Blob(parts,{type:'audio/mpeg'});
+ const v=new DataView(buf);
+ if(String.fromCharCode(...new Uint8Array(buf,0,4))!=='RIFF'||String.fromCharCode(...new Uint8Array(buf,8,4))!=='WAVE')throw Error('O decodificador não retornou WAV.');
+ let p=12,ch=0,rate=0,bits=0,format=0,data=null;
+ while(p+8<=buf.byteLength){
+  const id=String.fromCharCode(...new Uint8Array(buf,p,4)),n=v.getUint32(p+4,true),body=p+8;
+  if(body+n>buf.byteLength)throw Error('O WAV gerado está truncado.');
+  if(id==='fmt '){
+   if(n<16)throw Error('Cabeçalho WAV incompleto.');
+   format=v.getUint16(body,true);ch=v.getUint16(body+2,true);rate=v.getUint32(body+4,true);bits=v.getUint16(body+14,true);
+   if(format===65534&&n>=40)format=v.getUint16(body+24,true);
+  }
+  if(id==='data'){data=new Uint8Array(buf,body,n);break}
+  p=body+n+(n&1);
+ }
+ if(!data||format!==1||bits!==16||(ch!==1&&ch!==2)||!rate)throw Error('WAV incompatível: PCM 16-bit mono ou estéreo necessário.');
+ if(data.length%(ch*2)!==0)throw Error('Tamanho dos dados WAV inválido.');
+ const samples=data.length/(2*ch),left=new Int16Array(samples),right=ch===2?new Int16Array(samples):left;
+ const dv=new DataView(data.buffer,data.byteOffset,data.byteLength);
+ for(let i=0;i<samples;i++){left[i]=dv.getInt16(i*ch*2,true);if(ch===2)right[i]=dv.getInt16((i*ch+1)*2,true)}
+ const outRate=44100,outCount=Math.max(1,Math.round(samples*outRate/rate));
+ function resample(input){
+  if(rate===outRate)return input;
+  const output=new Int16Array(outCount),ratio=rate/outRate;
+  for(let i=0;i<outCount;i++){
+   const pos=i*ratio,index=Math.min(samples-1,Math.floor(pos)),next=Math.min(samples-1,index+1),frac=pos-index;
+   output[i]=Math.max(-32768,Math.min(32767,Math.round(input[index]*(1-frac)+input[next]*frac)));
+  }
+  return output;
+ }
+ const outLeft=resample(left),outRight=ch===2?resample(right):outLeft;
+ const enc=new lamejs.Mp3Encoder(ch,outRate,192),parts=[],frame=1152;
+ for(let i=0;i<outCount;i+=frame){
+  const l=outLeft.subarray(i,Math.min(i+frame,outCount)),r=ch===2?outRight.subarray(i,Math.min(i+frame,outCount)):l;
+  const out=ch===2?enc.encodeBuffer(l,r):enc.encodeBuffer(l);if(out.length)parts.push(new Uint8Array(out));
+ }
+ const tail=enc.flush();if(tail.length)parts.push(new Uint8Array(tail));
+ return new Blob(parts,{type:'audio/mpeg'});
 }
-let vgmLogs=[];\ngo.addEventListener('click',async()=>{
+go.addEventListener('click',async()=>{
  if(!selected)return;go.disabled=true;
  try{
   status.textContent='Carregando o decodificador…';
@@ -115,7 +143,8 @@ let vgmLogs=[];\ngo.addEventListener('click',async()=>{
   Module.FS.writeFile(inName,bytes);
   const sub=Math.max(1,Number(document.getElementById('sub').value)||1);
   status.textContent='Decodificando a seção '+sub+'…';
-  Module.callMain(['-s',String(sub),'-o',outName,inName]);
+  const exitCode=Module.callMain(['-s',String(sub),'-o',outName,inName]);
+  if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream encerrou com código '+exitCode+'. '+vgmLogs.slice(-8).join(' | '));
   const wav=Module.FS.readFile(outName);if(!wav||wav.length<44)throw Error('O vgmstream não gerou um WAV válido. '+vgmLogs.slice(-8).join(' | '));status.textContent='Convertendo WAV para MP3…';
   const mp3=wavToMp3(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
   const url=URL.createObjectURL(mp3),a=document.createElement('a');a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+sub+'.mp3';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -138,5 +167,5 @@ window.Module={
  printErr:function(t){vgmLogs.push(String(t));console.warn('[vgmstream]',t)}
 };
 </script>
-<script src="./wasm/vgmstream-cli.js?v=20261212-fix2" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
+<script src="./wasm/vgmstream-cli.js?v=20261212-fix4" onerror="status.textContent='Falha ao carregar wasm/vgmstream-cli.js. Confira se os arquivos estão publicados.'"></script>
 </body></html>
