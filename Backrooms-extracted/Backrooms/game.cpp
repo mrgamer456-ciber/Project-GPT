@@ -5,6 +5,7 @@
 #include <tamtypes.h>
 #include <gsKit.h>
 #include <gsToolkit.h>
+#include <audsrv.h>
 #include "common.h"
 
 static const float PI=3.14159265f;
@@ -13,6 +14,57 @@ static float px=2.5f,py=2.5f,yaw=0.0f,pitch=0.0f,stamina=100.0f;
 static int health=100,frameNo=0,damageWait=0,flashlight=0;
 static bool loaded=false,running=false;
 static float depth[256];
+static s16 *obamaPcm=0,*michaelPcm=0;
+static int obamaSamples=0,michaelSamples=0;
+static unsigned int audioPhase=0;
+static int footTimer=0,dashPulse=0;
+static float ambiencePhase=0.0f;
+static bool readWav(const char *path,s16 **samples,int *count){
+ FILE *f=fopen(path,"rb");if(!f)return false;
+ unsigned char h[12];if(fread(h,1,12,f)!=12||memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4)){fclose(f);return false;}
+ int ok=0;unsigned int bytes=0;long pos=0;
+ while(!feof(f)){unsigned char ch[8];if(fread(ch,1,8,f)!=8)break;
+  unsigned int n=(unsigned int)ch[4]|((unsigned int)ch[5]<<8)|((unsigned int)ch[6]<<16)|((unsigned int)ch[7]<<24);
+  if(!memcmp(ch,"fmt ",4)){unsigned char fmt[16];if(n<16||fread(fmt,1,16,f)!=16)break;
+   unsigned short tag=fmt[0]|(fmt[1]<<8),channels=fmt[2]|(fmt[3]<<8),bits=fmt[14]|(fmt[15]<<8);
+   unsigned int rate=(unsigned int)fmt[4]|((unsigned int)fmt[5]<<8)|((unsigned int)fmt[6]<<16)|((unsigned int)fmt[7]<<24);
+   if(tag!=1||channels!=1||bits!=16||rate!=22050){fclose(f);return false;}
+   if(n>16)fseek(f,n-16+(n&1),SEEK_CUR);ok=1;
+  }else if(!memcmp(ch,"data",4)){pos=ftell(f);bytes=n;break;}
+  else fseek(f,n+(n&1),SEEK_CUR);
+ }
+ if(!ok||!pos||bytes<2){fclose(f);return false;}
+ *samples=(s16*)malloc(bytes);if(!*samples){fclose(f);return false;}
+ fseek(f,pos,SEEK_SET);int got=fread(*samples,1,bytes,f);fclose(f);
+ *count=got/2;return *count>0;
+}
+static void soundInit(){
+ char p[300];make_path(p,sizeof(p),"DATA/Nextbot/Obama/Song/Obama.wav");readWav(p,&obamaPcm,&obamaSamples);
+ make_path(p,sizeof(p),"DATA/Nextbot/Michael/Song/Michael.wav");readWav(p,&michaelPcm,&michaelSamples);
+}
+static void audioUpdate(float nearest,bool dash,bool moving){
+ static s16 mix[512];
+ int active=-1;
+ if(nearest<10.0f)active=(enemy[0].kind==0)?0:1;
+ for(int i=0;i<2;i++){float dx=enemy[i].x-px,dy=enemy[i].y-py,d=sqrtf(dx*dx+dy*dy);if(d<10.0f&&(active<0||d<nearest)){nearest=d;active=enemy[i].kind;}}
+ if(dash)dashPulse=18;
+ if(moving&&++footTimer>22){footTimer=0;dashPulse=dashPulse<5?5:dashPulse;}
+ if(!moving)footTimer=0;
+ if(audsrv_available()>=1024){
+  for(int i=0;i<512;i++){
+   int v=0;
+   if(active==0&&obamaPcm&&obamaSamples){v+=obamaPcm[audioPhase%obamaSamples]/2;}
+   if(active==1&&michaelPcm&&michaelSamples){v+=michaelPcm[audioPhase%michaelSamples]/2;}
+   float hum=sinf(ambiencePhase)*sinf(ambiencePhase*.37f);
+   v+=(int)(hum*650.0f);
+   if(dashPulse>0){v+=(int)(sinf((float)dashPulse*1.8f)*2200.0f);if(i==511)dashPulse--;}
+   else if(footTimer==0&&moving&&i<48)v+=(int)(sinf((float)i*.42f)*700.0f);
+   mix[i]=(s16)clampf((float)v,-32700.0f,32700.0f);
+   audioPhase++;ambiencePhase+=.012f;
+  }
+  audsrv_play_audio((char*)mix,sizeof(mix));
+ }
+}
 
 static const char *maze[]={
 "##############################",
@@ -56,6 +108,7 @@ void game_init(){
  px=2.5f;py=2.5f;yaw=0;pitch=0;stamina=100;health=100;flashlight=0;frameNo=0;
  enemy[0]={21.5f,13.5f,1.10f,0,0};
  enemy[1]={23.5f,3.5f,1.25f,1,0};
+ soundInit();
  loaded=true;
 }
 static float raycast(float a,float *hx,float *hy,int *side){
@@ -121,6 +174,8 @@ void game_update(const PadState &p){
  float cs=cosf(yaw),sn=sinf(yaw);movePlayer((sn*f+cs*s)*speed,(cs*f-sn*s)*speed);
  if((p.held&PAD_L3)&&running&&stamina>8){movePlayer((sn*f+cs*s)*.10f,(cs*f-sn*s)*.10f);stamina-=8;}
  if(damageWait>0)damageWait--;
+ float closest=99.0f;for(int k=0;k<2;k++){float ax=enemy[k].x-px,ay=enemy[k].y-py,ad=sqrtf(ax*ax+ay*ay);if(ad<closest)closest=ad;}
+ audioUpdate(closest,(p.held&PAD_L3)&&running,m>.08f);
  for(int i=0;i<2;i++){
   Enemy *e=&enemy[i];float dx=px-e->x,dy=py-e->y,d=sqrtf(dx*dx+dy*dy);
   if(d<10&&d>.001f){float vx=dx/d,vy=dy/d,step=e->speed/60.0f;
