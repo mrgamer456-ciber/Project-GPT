@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Inspect and losslessly rebuild Def Jam: Fight for NY PS2 EA MUS containers.
 
-This first-stage tool preserves all SCHl/SCCl/SCDl/SCEl bytes and section padding.
-It deliberately does not claim to encode replacement audio yet.
+The parser preserves all SCHl/SCCl/SCDl/SCEl bytes and inter-section padding.
 """
 from __future__ import annotations
 import argparse
@@ -101,6 +100,18 @@ def parse(data: bytes):
 def inspect(path: Path):
     data = path.read_bytes()
     sections, totals, sizes, sample_counts = parse(data)
+    section_report = []
+    for index, section in enumerate(sections):
+        audio = [chunk for chunk in section["chunks"] if chunk["id"] == "SCDl"]
+        samples = sum(chunk["samples"] for chunk in audio)
+        section_report.append({
+            "index": index,
+            "scdl_blocks": len(audio),
+            "samples_per_channel": samples,
+            "duration_seconds": round(samples / 36000, 6),
+            "bytes": section["end"] - section["start"],
+        })
+
     report = {
         "file": path.name,
         "bytes": len(data),
@@ -116,11 +127,7 @@ def inspect(path: Path):
             "max": max(section["end"] - section["start"] for section in sections),
         },
         "padding_bytes_total": sum(len(section["padding"]) for section in sections),
-        "first_section": {
-            "start": sections[0]["start"],
-            "end": sections[0]["end"],
-            "chunks": len(sections[0]["chunks"]),
-        },
+        "section_audio": section_report,
     }
     print(json.dumps(report, indent=2))
     return data, sections
