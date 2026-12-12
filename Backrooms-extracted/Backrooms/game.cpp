@@ -17,7 +17,7 @@ static float depth[256];
 static s16 *obamaPcm=0,*michaelPcm=0;
 static int obamaSamples=0,michaelSamples=0;
 static unsigned int audioPhase=0;
-static int footTimer=0,dashPulse=0;
+static int footTimer=0,dashPulse=0,stepPulse=0,deathPulse=0;
 static float ambiencePhase=0.0f;
 static const char *maze[]={
 "##############################",
@@ -71,7 +71,7 @@ static void audioUpdate(float nearest,bool dash,bool moving){
  int active=-1;float best=10.0f;
  for(int i=0;i<2;i++){float dx=enemy[i].x-px,dy=enemy[i].y-py,d=sqrtf(dx*dx+dy*dy);if(d<best){best=d;active=enemy[i].kind;}}
  if(dash)dashPulse=18;
- if(moving&&++footTimer>22){footTimer=0;dashPulse=dashPulse<5?5:dashPulse;}
+ if(moving&&++footTimer>22){footTimer=0;stepPulse=8;}
  if(!moving)footTimer=0;
  if(audsrv_available()>=1024){
   for(int i=0;i<512;i++){
@@ -81,7 +81,8 @@ static void audioUpdate(float nearest,bool dash,bool moving){
    float hum=sinf(ambiencePhase)*sinf(ambiencePhase*.37f);
    v+=(int)(hum*650.0f);
    if(dashPulse>0){v+=(int)(sinf((float)dashPulse*1.8f)*2200.0f);if(i==511)dashPulse--;}
-   else if(footTimer==0&&moving&&i<48)v+=(int)(sinf((float)i*.42f)*700.0f);
+   if(stepPulse>0){v+=(int)(sinf((float)i*.33f)*900.0f);if(i==511)stepPulse--;}
+   if(deathPulse>0){if((deathPulse/8)%2==0)v+=(int)(sinf((float)i*.72f)*1800.0f);if(i==511)deathPulse--;}
    mix[i]=(s16)clampf((float)v,-32700.0f,32700.0f);
    audioPhase++;ambiencePhase+=.012f;
   }
@@ -181,7 +182,7 @@ void game_update(const PadState &p){
   if(d<10&&d>.001f){float vx=dx/d,vy=dy/d,step=e->speed/60.0f;
    if(!blocked(e->x+vx*step,e->y))e->x+=vx*step;
    if(!blocked(e->x,e->y+vy*step))e->y+=vy*step;
-   if(d<.65f&&damageWait==0){health-=25;damageWait=90;if(health<=0){health=100;px=2.5f;py=2.5f;}}
+   if(d<.65f&&damageWait==0){health-=25;damageWait=90;if(health<=0){health=100;px=2.5f;py=2.5f;deathPulse=60;}}
   }
  }
 }
