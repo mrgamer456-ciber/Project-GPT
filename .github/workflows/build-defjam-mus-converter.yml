@@ -34,7 +34,7 @@ jobs:
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           cd tools/defjam-mus-converter
-          zip -r DefJam-Converter.zip index.html wasm
+          zip -r DefJam-Converter.zip index.html ea_mus_browser.js wasm
           cd ../..
           git add tools/defjam-mus-converter/wasm tools/defjam-mus-converter/DefJam-Converter.zip
           if git diff --cached --quiet; then echo "No generated files changed"; else git commit -m "Build Def Jam MUS WebAssembly decoder"; git push; fi
