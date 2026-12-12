@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Inspect and losslessly rebuild Def Jam: Fight for NY PS2 EA MUS containers.
+
+This first-stage tool preserves all SCHl/SCCl/SCDl/SCEl bytes and section padding.
+It deliberately does not claim to encode replacement audio yet.
+"""
+from __future__ import annotations
+import argparse
+import collections
+import hashlib
+import json
+import struct
+from pathlib import Path
+
+CHUNKS = {b"SCHl", b"SCCl", b"SCDl", b"SCEl"}
+
+
+def u32(data: bytes, off: int) -> int:
+    return struct.unpack_from("<I", data, off)[0]
+
+
+def parse(data: bytes):
+    starts = []
+    p = 0
+    while p < len(data):
+        if data[p:p + 4] != b"SCHl":
+            raise ValueError(f"Expected SCHl at 0x{p:X}, found {data[p:p + 4]!r}")
+        starts.append(p)
+        p = data.find(b"SCHl", p + 4)
+        if p < 0:
+            break
+
+    if not starts:
+        raise ValueError("No SCHl sections found")
+
+    sections = []
+    totals = collections.Counter()
+    sizes = collections.Counter()
+    sample_counts = collections.Counter()
+
+    for section_index, start in enumerate(starts):
+        limit = starts[section_index + 1] if section_index + 1 < len(starts) else len(data)
+        p = start
+        chunks = []
+        saw_end = False
+
+        while p + 8 <= limit:
+            signature = data[p:p + 4]
+            if signature not in CHUNKS:
+                if saw_end and all(value == 0 for value in data[p:limit]):
+                    break
+                raise ValueError(f"Unknown chunk {signature!r} at 0x{p:X} in section {section_index}")
+
+            size = u32(data, p + 4)
+            if size < 8 or p + size > limit:
+                raise ValueError(f"Invalid {signature.decode()} size {size} at 0x{p:X}")
+
+            item = {
+                "id": signature.decode(),
+                "offset": p,
+                "size": size,
+                "raw": data[p:p + size],
+            }
+
+            if signature == b"SCDl":
+                if size < 28:
+                    raise ValueError(f"SCDl too short at 0x{p:X}")
+                item["samples"] = u32(data, p + 8)
+                item["left_offset"], item["right_offset"] = struct.unpack_from("<II", data, p + 12)
+                if item["left_offset"] != 0:
+                    raise ValueError(f"Unexpected left-channel offset at 0x{p:X}")
+                if item["right_offset"] < 4 or 20 + item["right_offset"] > size:
+                    raise ValueError(f"Invalid right-channel offset at 0x{p:X}")
+                sample_counts[item["samples"]] += 1
+
+            chunks.append(item)
+            totals[item["id"]] += 1
+            sizes[(item["id"], size)] += 1
+            p += size
+
+            if signature == b"SCEl":
+                saw_end = True
+                break
+
+        if not saw_end:
+            raise ValueError(f"Section {section_index} has no SCEl")
+
+        sections.append({
+            "start": start,
+            "end": limit,
+            "chunks": chunks,
+            "padding": data[p:limit],
+        })
+
+    return sections, totals, sizes, sample_counts
+
+
+def inspect(path: Path):
+    data = path.read_bytes()
+    sections, totals, sizes, sample_counts = parse(data)
+    report = {
+        "file": path.name,
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "sections": len(sections),
+        "chunks": dict(totals),
+        "scdl_size_counts": {
+            str(key[1]): value for key, value in sizes.items() if key[0] == "SCDl"
+        },
+        "scdl_sample_counts": dict(sample_counts),
+        "section_lengths": {
+            "min": min(section["end"] - section["start"] for section in sections),
+            "max": max(section["end"] - section["start"] for section in sections),
+        },
+        "padding_bytes_total": sum(len(section["padding"]) for section in sections),
+        "first_section": {
+            "start": sections[0]["start"],
+            "end": sections[0]["end"],
+            "chunks": len(sections[0]["chunks"]),
+        },
+    }
+    print(json.dumps(report, indent=2))
+    return data, sections
+
+
+def rebuild(data: bytes, sections) -> bytes:
+    """Reassemble the original chunks and inter-section padding byte-for-byte."""
+    output = bytearray()
+    for section in sections:
+        for chunk in section["chunks"]:
+            output.extend(chunk["raw"])
+        output.extend(section["padding"])
+    return bytes(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    inspect_parser = commands.add_parser("inspect")
+    inspect_parser.add_argument("input", type=Path)
+
+    roundtrip_parser = commands.add_parser("roundtrip")
+    roundtrip_parser.add_argument("input", type=Path)
+    roundtrip_parser.add_argument("output", type=Path)
+
+    args = parser.parse_args()
+    data, sections = inspect(args.input)
+
+    if args.command == "roundtrip":
+        output = rebuild(data, sections)
+        if output != data:
+            raise SystemExit("FAIL: rebuilt bytes differ from original")
+        args.output.write_bytes(output)
+        digest = hashlib.sha256(output).hexdigest()
+        print(f"ROUNDTRIP OK: {len(output)} bytes; SHA-256 {digest}")
+
+
+if __name__ == "__main__":
+    main()
