@@ -20,39 +20,30 @@ def u32(data: bytes, off: int) -> int:
 
 
 def parse(data: bytes):
-    starts = []
-    p = 0
-    while p < len(data):
-        if data[p:p + 4] != b"SCHl":
-            raise ValueError(f"Expected SCHl at 0x{p:X}, found {data[p:p + 4]!r}")
-        starts.append(p)
-        p = data.find(b"SCHl", p + 4)
-        if p < 0:
-            break
-
-    if not starts:
-        raise ValueError("No SCHl sections found")
-
     sections = []
     totals = collections.Counter()
     sizes = collections.Counter()
     sample_counts = collections.Counter()
+    section_start = 0
 
-    for section_index, start in enumerate(starts):
-        limit = starts[section_index + 1] if section_index + 1 < len(starts) else len(data)
-        p = start
+    while section_start < len(data):
+        if data[section_start:section_start + 4] != b"SCHl":
+            raise ValueError(
+                f"Expected SCHl at 0x{section_start:X}, "
+                f"found {data[section_start:section_start + 4]!r}"
+            )
+
+        p = section_start
         chunks = []
         saw_end = False
 
-        while p + 8 <= limit:
+        while p + 8 <= len(data):
             signature = data[p:p + 4]
             if signature not in CHUNKS:
-                if saw_end and all(value == 0 for value in data[p:limit]):
-                    break
-                raise ValueError(f"Unknown chunk {signature!r} at 0x{p:X} in section {section_index}")
+                raise ValueError(f"Unknown chunk {signature!r} at 0x{p:X}")
 
             size = u32(data, p + 4)
-            if size < 8 or p + size > limit:
+            if size < 8 or p + size > len(data):
                 raise ValueError(f"Invalid {signature.decode()} size {size} at 0x{p:X}")
 
             item = {
@@ -66,7 +57,9 @@ def parse(data: bytes):
                 if size < 28:
                     raise ValueError(f"SCDl too short at 0x{p:X}")
                 item["samples"] = u32(data, p + 8)
-                item["left_offset"], item["right_offset"] = struct.unpack_from("<II", data, p + 12)
+                item["left_offset"], item["right_offset"] = struct.unpack_from(
+                    "<II", data, p + 12
+                )
                 if item["left_offset"] != 0:
                     raise ValueError(f"Unexpected left-channel offset at 0x{p:X}")
                 if item["right_offset"] < 4 or 20 + item["right_offset"] > size:
@@ -83,15 +76,25 @@ def parse(data: bytes):
                 break
 
         if not saw_end:
-            raise ValueError(f"Section {section_index} has no SCEl")
+            raise ValueError(f"Section at 0x{section_start:X} has no SCEl")
+
+        next_start = data.find(b"SCHl", p)
+        if next_start < 0:
+            next_start = len(data)
+        padding = data[p:next_start]
+        if any(padding):
+            raise ValueError(f"Non-zero data between sections at 0x{p:X}")
 
         sections.append({
-            "start": start,
-            "end": limit,
+            "start": section_start,
+            "end": next_start,
             "chunks": chunks,
-            "padding": data[p:limit],
+            "padding": padding,
         })
+        section_start = next_start
 
+    if not sections:
+        raise ValueError("No SCHl sections found")
     return sections, totals, sizes, sample_counts
 
 
