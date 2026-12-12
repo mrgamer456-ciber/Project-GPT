@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Experimental EA-XA v1 frame/SCDl encoder for Def Jam PS2 research.
 
-This is NOT a complete .MUS writer yet. It emits SCDl chunks only; SCHl/SCCl
-section metadata and the game's multi-section container still need rebuilding.
+This emits EA-XA SCDl blocks. The complete container writer is implemented
+separately in ea_mus_writer.py and currently supports same-duration section replacement.
 """
 from __future__ import annotations
-
 import argparse
 import math
 import struct
@@ -25,20 +24,16 @@ def _clamp16(value: int) -> int:
 
 def _decode_nibble(nibble: int, shift: int, c1: int, c2: int,
                    hist1: int, hist2: int) -> int:
-    # Exact integer form of vgmstream's EA-XA v1 decoder.
     signed_nibble = nibble if nibble < 8 else nibble - 16
     delta = (signed_nibble << 28) >> (shift + 8)
     return _clamp16((delta + c1 * hist1 + c2 * hist2 + 128) >> 8)
 
 
 def encode_frame(samples: list[int], hist1: int, hist2: int):
-    """Encode up to 28 mono PCM16 samples; returns 15-byte frame and new history."""
     if not samples or len(samples) > FRAME_SAMPLES:
         raise ValueError("A frame must contain 1..28 samples")
     padded = samples + [0] * (FRAME_SAMPLES - len(samples))
     best = None
-
-    # Exhaustive predictor/scale search with decoder-identical feedback.
     for predictor in range(4):
         c1, c2 = COEF1[predictor], COEF2[predictor]
         for shift in range(16):
@@ -57,7 +52,6 @@ def encode_frame(samples: list[int], hist1: int, hist2: int):
             candidate = (error, predictor, shift, nibbles, h1, h2)
             if best is None or candidate[0] < best[0]:
                 best = candidate
-
     _, predictor, shift, nibbles, new_h1, new_h2 = best
     frame = bytearray(FRAME_BYTES)
     frame[0] = (predictor << 4) | shift
@@ -66,42 +60,54 @@ def encode_frame(samples: list[int], hist1: int, hist2: int):
     return bytes(frame), new_h1, new_h2
 
 
-def encode_channel(samples: list[int]) -> tuple[bytes, bytes]:
+def encode_channel(samples: list[int], hist1: int = 0, hist2: int = 0):
+    """Return 4-byte starting history, coded frames, and final decoder history."""
     if not samples:
         raise ValueError("Audio channel is empty")
-    # EA-XA v1 stores the two starting predictor samples before frame data.
-    hist1 = hist2 = _clamp16(samples[0])
-    history = struct.pack("<hh", hist1, hist2)
+    history = struct.pack("<hh", _clamp16(hist1), _clamp16(hist2))
     encoded = bytearray()
     for pos in range(0, len(samples), FRAME_SAMPLES):
-        frame, hist1, hist2 = encode_frame(samples[pos:pos + FRAME_SAMPLES],
-                                           hist1, hist2)
+        frame, hist1, hist2 = encode_frame(
+            samples[pos:pos + FRAME_SAMPLES], hist1, hist2
+        )
         encoded.extend(frame)
-    return history, bytes(encoded)
+    return history, bytes(encoded), hist1, hist2
 
 
-def make_scdl_block(channels: list[list[int]]) -> bytes:
+def make_scdl_block_with_state(channels: list[list[int]], histories=None):
     if len(channels) not in (1, 2):
         raise ValueError("Only mono or stereo is supported")
     sample_count = len(channels[0])
     if sample_count == 0 or any(len(ch) != sample_count for ch in channels):
         raise ValueError("Channels must have the same non-zero sample count")
+    if histories is None:
+        histories = [(0, 0) for _ in channels]
+    if len(histories) != len(channels):
+        raise ValueError("One history pair is required per channel")
 
-    channel_payloads = []
-    for ch in channels:
-        history, frames = encode_channel(ch)
-        channel_payloads.append(history + frames)
+    payloads = []
+    final_histories = []
+    for channel, (hist1, hist2) in zip(channels, histories):
+        history, frames, end_h1, end_h2 = encode_channel(channel, hist1, hist2)
+        payload = bytearray(history + frames)
+        if len(payload) & 1:
+            payload.append(0)
+        payloads.append(bytes(payload))
+        final_histories.append((end_h1, end_h2))
 
     offsets = []
     cursor = 0
-    for payload in channel_payloads:
+    for payload in payloads:
         offsets.append(cursor)
         cursor += len(payload)
+    body = b"".join(struct.pack("<I", off) for off in offsets) + b"".join(payloads)
+    block = b"SCDl" + struct.pack("<II", 12 + len(body), sample_count) + body
+    return block, final_histories
 
-    body = b"".join(struct.pack("<I", off) for off in offsets)
-    body += b"".join(channel_payloads)
-    total_size = 12 + len(body)
-    return (b"SCDl" + struct.pack("<II", total_size, sample_count) + body)
+
+def make_scdl_block(channels: list[list[int]]) -> bytes:
+    block, _ = make_scdl_block_with_state(channels)
+    return block
 
 
 def read_wav(path: Path):
@@ -116,8 +122,7 @@ def read_wav(path: Path):
     if rate != 36000:
         raise ValueError(f"Expected 36000 Hz for MAIN.MUS, got {rate} Hz")
     values = struct.unpack("<" + "h" * (len(raw) // 2), raw)
-    split = [list(values[c::channels]) for c in range(channels)]
-    return split
+    return [list(values[c::channels]) for c in range(channels)]
 
 
 def encode_wav_to_scdl(wav_path: Path, output_path: Path):
@@ -125,6 +130,7 @@ def encode_wav_to_scdl(wav_path: Path, output_path: Path):
     total = len(channels[0])
     block_no = 1
     coded = 0
+    histories = [(0, 0) for _ in channels]
     with output_path.open("wb") as out:
         while coded < total:
             target = (block_no * 36000) // BLOCKS_PER_SECOND
@@ -132,7 +138,8 @@ def encode_wav_to_scdl(wav_path: Path, output_path: Path):
             count = max(FRAME_SAMPLES, math.ceil(count / FRAME_SAMPLES) * FRAME_SAMPLES)
             count = min(count, total - coded)
             block_channels = [ch[coded:coded + count] for ch in channels]
-            out.write(make_scdl_block(block_channels))
+            block, histories = make_scdl_block_with_state(block_channels, histories)
+            out.write(block)
             coded += count
             block_no += 1
 
