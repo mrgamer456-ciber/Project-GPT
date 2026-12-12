@@ -34,7 +34,7 @@ extern "C" {
 // ------------------------------------------------------------
 //  CONFIGURACAO (mude aqui)
 // ------------------------------------------------------------
-#define GAME_TITLE   "BACKROOMS: UM NAO LUGAR"
+#define GAME_TITLE   "BACKROOMS"
 #define MUSIC_FILE   "DATA/Menu/Main.wav"
 #define BG_FILE      "DATA/Menu/menu_bg.bmp"
 #define CHAR_W       14.0f                // largura aprox. de um caractere da fonte (escala 1.0)
