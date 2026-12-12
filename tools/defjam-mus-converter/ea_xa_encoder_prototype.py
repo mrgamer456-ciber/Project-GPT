@@ -92,7 +92,6 @@ def make_scdl_block(channels: list[list[int]]) -> bytes:
         history, frames = encode_channel(ch)
         channel_payloads.append(history + frames)
 
-    header_size = 12 + 4 * len(channels)
     offsets = []
     cursor = 0
     for payload in channel_payloads:
@@ -101,7 +100,7 @@ def make_scdl_block(channels: list[list[int]]) -> bytes:
 
     body = b"".join(struct.pack("<I", off) for off in offsets)
     body += b"".join(channel_payloads)
-    total_size = header_size + len(body)
+    total_size = 12 + len(body)
     return (b"SCDl" + struct.pack("<II", total_size, sample_count) + body)
 
 
