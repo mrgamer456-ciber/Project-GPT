@@ -12,6 +12,7 @@
 #include <dmaKit.h>
 #include <gsToolkit.h>
 #include <libpad.h>
+#include <audsrv.h>
 #include "common.h"
 
 GSGLOBAL *gs=0;
@@ -20,7 +21,7 @@ static char base[256]="";
 static char padBuf[256] __attribute__((aligned(64)));
 static u32 oldButtons=0,heldButtons=0;
 static float lx=0,ly=0,rx=0,ry=0;
-extern "C" { extern unsigned char freesd_irx[]; extern unsigned int size_freesd_irx; }
+extern "C" { extern unsigned char freesd_irx[]; extern unsigned int size_freesd_irx; extern unsigned char audsrv_irx[]; extern unsigned int size_audsrv_irx; }
 
 void make_path(char *out,size_t n,const char *rel){snprintf(out,n,"%s%s",base,rel);}
 static u16 r16(const u8*p){return (u16)(p[0]|(p[1]<<8));}
@@ -54,7 +55,7 @@ static PadState readPad(){
 int main(int argc,char**argv){
  if(argc>0&&argv[0]){strncpy(base,argv[0],sizeof(base)-1);char*s=strrchr(base,'/');if(s)s[1]=0;else base[0]=0;}
  SifInitRpc(0);sbv_patch_enable_lmb();sbv_patch_disable_prefix_check();
- SifLoadModule("rom0:SIO2MAN",0,0);SifLoadModule("rom0:PADMAN",0,0);int ret;SifExecModuleBuffer(freesd_irx,size_freesd_irx,0,0,&ret);
+ SifLoadModule("rom0:SIO2MAN",0,0);SifLoadModule("rom0:PADMAN",0,0);int ret;SifExecModuleBuffer(freesd_irx,size_freesd_irx,0,0,&ret);SifExecModuleBuffer(audsrv_irx,size_audsrv_irx,0,0,&ret);audsrv_init();audsrv_fmt_t af;af.channels=1;af.freq=22050;af.bits=16;audsrv_set_format(&af);audsrv_set_volume(MAX_VOLUME);
  gs=gsKit_init_global();dmaKit_init(D_CTRL_RELE_OFF,D_CTRL_MFD_OFF,D_CTRL_STS_UNSPEC,D_CTRL_STD_OFF,D_CTRL_RCYC_8,1<<DMA_CHANNEL_GIF);dmaKit_chan_init(DMA_CHANNEL_GIF);
  gs->PrimAlphaEnable=GS_SETTING_ON;gs->ZBuffering=GS_SETTING_OFF;gs->DoubleBuffering=GS_SETTING_ON;gsKit_init_screen(gs);gsKit_mode_switch(gs,GS_ONESHOT);
  font=gsKit_init_fontm();gsKit_fontm_upload(gs,font);initPad();
