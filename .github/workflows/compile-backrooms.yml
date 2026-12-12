@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           make clean
-          make EE_BIN=backrooms-sem-menu.elf EE_CXXFLAGS="-O2 -G0 -fno-exceptions -fno-rtti -DNO_MENU"
+          make EE_BIN=backrooms-sem-menu.elf EE_CXXFLAGS="-D_EE -O2 -G0 -fno-exceptions -fno-rtti -DNO_MENU"
           test -s backrooms-sem-menu.elf
           file backrooms-sem-menu.elf
 
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           make clean
-          make EE_BIN=backrooms-com-menu.elf
+          make EE_BIN=backrooms-com-menu.elf EE_CXXFLAGS="-D_EE -O2 -G0 -fno-exceptions -fno-rtti"
           test -s backrooms-com-menu.elf
           file backrooms-com-menu.elf
           ls -lh backrooms-sem-menu.elf backrooms-com-menu.elf
