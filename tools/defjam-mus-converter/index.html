@@ -31,6 +31,17 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 </section>
 
 <section class="panel">
+<h2>8 WAV → LOADING0.MUS</h2>
+<p class="sub">Reconstrói o banco original com as oito faixas. Use o LOADING0.MUS original como molde e os oito WAVs extraídos pelo conversor.</p>
+<label class="drop">1. LOADING0.MUS original (BNKl)<br><input id="bankSource" type="file" accept=".mus"></label>
+<label class="drop">2. Selecione os 8 WAVs (PCM16 estéreo, 24.000 Hz)<br><input id="bankWavs" type="file" accept=".wav,audio/wav" multiple></label>
+<div id="bankFilesInfo" class="sub">Nenhum WAV selecionado.</div>
+<button id="bankEncodeGo" disabled>Reconstruir LOADING0.MUS</button>
+<div id="bankEncodeStatus" class="status">Aguardando o banco original e as oito faixas…</div>
+<p class="sub"><b>Compatibilidade:</b> este molde exige oito faixas estéreo com 61.276 amostras por canal (2,553 s cada). O conversor preserva os cabeçalhos, os offsets e o tamanho do BNKl original; somente os dados EA-XA das faixas são substituídos.</p>
+</section>
+
+<section class="panel">
 <h2>MUS → WAV</h2>
 <p class="sub">Lê as seções EA SCHl do MAIN.MUS e os bancos EA BNKl (como o LOADING0.MUS). No BNKl, extrai todas as faixas internas para WAV em um ZIP.</p>
 <label class="drop">Escolha um arquivo .MUS<br><input id="file" type="file" accept=".mus,.asf"></label>
@@ -43,6 +54,7 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 </main>
 
 <script src="./ea_mus_browser.js?v=20261212-muswav1"></script>
+<script src="./ea_bnk_browser.js?v=20261212-bnkwav1"></script>
 <script>
 const musSource=document.getElementById('musSource');
 const wavSource=document.getElementById('wavSource');
@@ -88,6 +100,63 @@ encodeGo.addEventListener('click',async()=>{
     encodeStatus.textContent='Concluído! '+result.sections+' seção(ões) e '+result.blocks+' blocos substituídos • '+result.duration.toFixed(3)+' s • '+result.bytes.length+' bytes. O arquivo foi enviado para os downloads.';
   }catch(error){encodeStatus.textContent='Não foi possível gerar o MUS: '+(error&&error.message?error.message:String(error))}
   finally{refreshEncodeButton()}
+});
+
+
+const bankSource=document.getElementById('bankSource');
+const bankWavs=document.getElementById('bankWavs');
+const bankEncodeGo=document.getElementById('bankEncodeGo');
+const bankEncodeStatus=document.getElementById('bankEncodeStatus');
+const bankFilesInfo=document.getElementById('bankFilesInfo');
+let parsedLoadingBank=null,orderedBankWavs=[];
+const bankNameOrder=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
+function refreshBankEncodeButton(){
+ bankEncodeGo.disabled=!(parsedLoadingBank&&bankSource.files[0]&&orderedBankWavs.length===8);
+}
+bankSource.addEventListener('change',async()=>{
+ parsedLoadingBank=null;bankEncodeGo.disabled=true;
+ const file=bankSource.files[0];
+ if(!file){bankEncodeStatus.textContent='Aguardando o banco original…';return}
+ try{
+  parsedLoadingBank=EABank.parseBank(await file.arrayBuffer());
+  bankEncodeStatus.textContent='Banco reconhecido: '+parsedLoadingBank.tracks.length+
+   ' faixas • '+parsedLoadingBank.tracks[0].samples+' amostras por canal • '+
+   parsedLoadingBank.tracks[0].sampleRate.toLocaleString('pt-BR')+' Hz. Agora selecione os oito WAVs.';
+ }catch(error){
+  bankEncodeStatus.textContent='Não foi possível ler o LOADING0.MUS: '+error.message;
+ }
+ refreshBankEncodeButton();
+});
+bankWavs.addEventListener('change',()=>{
+ orderedBankWavs=Array.from(bankWavs.files||[]).sort((a,b)=>bankNameOrder.compare(a.name,b.name));
+ bankFilesInfo.textContent=orderedBankWavs.length+' de 8 WAVs selecionados'+
+  (orderedBankWavs.length?' (ordem pelo nome): '+orderedBankWavs.map(f=>f.name).join(' • '):'.');
+ if(orderedBankWavs.length!==8)
+  bankEncodeStatus.textContent='Selecione exatamente 8 arquivos WAV. O banco original possui 8 faixas.';
+ else
+  bankEncodeStatus.textContent='Oito WAVs selecionados. Vou validar formato, duração e ordem antes de reconstruir.';
+ refreshBankEncodeButton();
+});
+bankEncodeGo.addEventListener('click',async()=>{
+ bankEncodeGo.disabled=true;
+ try{
+  const source=bankSource.files[0];
+  const wavBuffers=await Promise.all(orderedBankWavs.map(file=>file.arrayBuffer()));
+  bankEncodeStatus.textContent='Validando as oito faixas e preparando o codificador EA-XA…';
+  const result=await EABank.replaceTracks(await source.arrayBuffer(),wavBuffers,(done,total,track,channel)=>{
+   bankEncodeStatus.textContent='Codificando faixa '+track+'/8 • canal '+(channel===1?'esquerdo':'direito')+
+    ' • '+Math.round(done/total*100)+'% do áudio.';
+  });
+  const blob=new Blob([result.bytes],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='LOADING0_RECONSTRUIDO.MUS';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  bankEncodeStatus.textContent='CONCLUÍDO! LOADING0.MUS reconstruído com 8 faixas EA-XA • '+
+   result.sampleRate.toLocaleString('pt-BR')+' Hz • '+result.duration.toFixed(3)+' s por faixa • '+
+   result.bytes.length.toLocaleString('pt-BR')+' bytes. Cabeçalhos, offsets e tamanho original preservados.';
+ }catch(error){
+  bankEncodeStatus.textContent='Não foi possível reconstruir o LOADING0.MUS: '+(error&&error.message?error.message:String(error));
+ }finally{refreshBankEncodeButton()}
 });
 
 const fileEl=document.getElementById('file'),go=document.getElementById('go'),status=document.getElementById('status');
