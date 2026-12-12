@@ -15,6 +15,8 @@ jobs:
           python-version: '3.12'
       - name: Syntax check
         run: python -m py_compile tools/defjam-mus-converter/ea_xa_encoder_prototype.py
+      - name: Independent EA-XA v1 short WAV round-trip
+        run: python tools/defjam-mus-converter/test_ea_xa_roundtrip.py
       - name: EA-XA frame and SCDl structure smoke test
         run: |
           python - <<'PY'
