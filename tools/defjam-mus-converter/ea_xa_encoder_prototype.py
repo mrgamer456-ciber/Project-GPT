@@ -26,7 +26,8 @@ def _clamp16(value: int) -> int:
 def _decode_nibble(nibble: int, shift: int, c1: int, c2: int,
                    hist1: int, hist2: int) -> int:
     # Exact integer form of vgmstream's EA-XA v1 decoder.
-    delta = (nibble << 28) >> (shift + 8)
+    signed_nibble = nibble if nibble < 8 else nibble - 16
+    delta = (signed_nibble << 28) >> (shift + 8)
     return _clamp16((delta + c1 * hist1 + c2 * hist2 + 128) >> 8)
 
 
