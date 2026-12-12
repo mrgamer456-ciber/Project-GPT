@@ -191,38 +191,50 @@
 
   async function replaceSection(musInput, wavInput, sectionIndex, onProgress) {
     const parsed = parseMus(musInput);
-    const section = parsed.sections[sectionIndex];
-    if (!section) fail("Número de seção fora do intervalo.");
-    const blocks = section.chunks.filter(c => c.id === "SCDl");
-    if (!blocks.length) fail("A seção escolhida não possui áudio SCDl.");
     const wav = readPcmWav(wavInput);
-    const totalNeeded = section.samples;
-    if (wav.samples !== totalNeeded)
-      fail("A seção precisa de " + totalNeeded + " amostras (" + (totalNeeded / 36000).toFixed(3) +
-        " s), mas o WAV tem " + wav.samples + ". Ajuste a duração para ficar exatamente igual.");
-    const channels = wav.channels;
-    const histories = [[0, 0], [0, 0]];
-    const output = new Uint8Array(parsed.bytes);
-    let cursor = 0;
-    for (let i = 0; i < blocks.length; i++) {
-      const chunk = blocks[i], count = chunk.samples;
-      const left = channels[0].subarray(cursor, cursor + count);
-      const right = channels[1].subarray(cursor, cursor + count);
-      const result = makeScdlBlock(left, right, histories);
-      if (result.block.length !== chunk.size)
-        fail("O bloco " + (i + 1) + " mudou de tamanho (" + chunk.size + " → " + result.block.length +
-          "). Não gravei o arquivo para evitar corromper o MUS.");
-      output.set(result.block, chunk.offset);
-      histories[0][0] = result.histories[0][0]; histories[0][1] = result.histories[0][1];
-      histories[1][0] = result.histories[1][0]; histories[1][1] = result.histories[1][1];
-      cursor += count;
-      if (onProgress) onProgress(i + 1, blocks.length);
-      if ((i & 3) === 3) await new Promise(resolve => setTimeout(resolve, 0));
+    const replaceAll = sectionIndex === -1;
+    const selectedSections = replaceAll ? parsed.sections : [parsed.sections[sectionIndex]];
+    if (!selectedSections.length || selectedSections.some(section => !section))
+      fail("Número de seção fora do intervalo.");
+    const totalNeeded = selectedSections.reduce((sum, section) => sum + section.samples, 0);
+    if (wav.samples !== totalNeeded) {
+      const expectedDuration = totalNeeded / 36000, actualDuration = wav.samples / 36000;
+      fail((replaceAll ? "A trilha completa precisa" : "A seção precisa") + " de " +
+        totalNeeded.toLocaleString("pt-BR") + " amostras (" + expectedDuration.toFixed(3) +
+        " s), mas o WAV tem " + wav.samples.toLocaleString("pt-BR") + " (" +
+        actualDuration.toFixed(3) + " s). " +
+        (replaceAll ? "Confira se o WAV corresponde à trilha completa." :
+          "Se esse WAV contém a trilha inteira, selecione 'Todas as seções (trilha completa)'."));
+    }
+    const allBlocks = selectedSections.map(section => section.chunks.filter(c => c.id === "SCDl"));
+    if (allBlocks.some(blocks => !blocks.length)) fail("Uma das seções selecionadas não possui áudio SCDl.");
+    const totalBlocks = allBlocks.reduce((sum, blocks) => sum + blocks.length, 0);
+    const channels = wav.channels, output = new Uint8Array(parsed.bytes);
+    let cursor = 0, completed = 0;
+    for (let s = 0; s < selectedSections.length; s++) {
+      const histories = [[0, 0], [0, 0]], blocks = allBlocks[s];
+      for (let i = 0; i < blocks.length; i++) {
+        const chunk = blocks[i], count = chunk.samples;
+        const left = channels[0].subarray(cursor, cursor + count);
+        const right = channels[1].subarray(cursor, cursor + count);
+        const result = makeScdlBlock(left, right, histories);
+        if (result.block.length !== chunk.size)
+          fail("O bloco da seção " + (selectedSections[s].index + 1) + ", número " + (i + 1) +
+            " mudou de tamanho (" + chunk.size + " → " + result.block.length +
+            "). Não gravei o arquivo para evitar corromper o MUS.");
+        output.set(result.block, chunk.offset);
+        histories[0][0] = result.histories[0][0]; histories[0][1] = result.histories[0][1];
+        histories[1][0] = result.histories[1][0]; histories[1][1] = result.histories[1][1];
+        cursor += count; completed++;
+        if (onProgress) onProgress(completed, totalBlocks);
+        if ((completed & 3) === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      }
     }
     const check = parseMus(output);
     if (check.sections.length !== parsed.sections.length || output.length !== parsed.bytes.length)
       fail("A verificação final da estrutura MUS falhou.");
-    return { bytes: output, blocks: blocks.length, samples: totalNeeded, duration: totalNeeded / 36000 };
+    return { bytes: output, blocks: totalBlocks, samples: totalNeeded, duration: totalNeeded / 36000,
+      sections: selectedSections.length };
   }
 
   const api = { parseMus, readPcmWav, encodeFrame, makeScdlBlock, replaceSection };
