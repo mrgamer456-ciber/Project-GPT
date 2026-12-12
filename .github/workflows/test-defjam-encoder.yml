@@ -7,6 +7,7 @@ on:
       - 'tools/defjam-mus-converter/test_ea_xa_roundtrip.py'
       - 'tools/defjam-mus-converter/ea_mus_container.py'
       - 'tools/defjam-mus-converter/ea_mus_writer.py'
+      - 'tools/defjam-mus-converter/test_ea_mus_writer.py'
       - '.github/workflows/test-defjam-encoder.yml'
 jobs:
   smoke-test:
@@ -21,8 +22,11 @@ jobs:
           python -m py_compile tools/defjam-mus-converter/ea_xa_encoder_prototype.py
           python -m py_compile tools/defjam-mus-converter/ea_mus_container.py
           python -m py_compile tools/defjam-mus-converter/ea_mus_writer.py
+          python -m py_compile tools/defjam-mus-converter/test_ea_mus_writer.py
       - name: EA-XA round-trip and MAIN.MUS block-shape tests
         run: python tools/defjam-mus-converter/test_ea_xa_roundtrip.py
+      - name: EA MUS section writer end-to-end test
+        run: python tools/defjam-mus-converter/test_ea_mus_writer.py
       - name: EA-XA frame and SCDl structure smoke test
         run: |
           python - <<'PY'
