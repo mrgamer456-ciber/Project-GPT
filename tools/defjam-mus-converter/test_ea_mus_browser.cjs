@@ -64,5 +64,19 @@ function makeFixture(sampleCounts) {
   const sizes = after.sections[0].chunks.filter(c => c.id === "SCDl").map(c => c.size);
   assert.deepEqual(sizes, [2608, 2580, 780]);
   assert.notDeepEqual([...replaced.bytes], [...mus]);
-  console.log("Browser EA MUS encoder test passed: same duration, 3 blocks, original sizes preserved.");
+  // A complete MUS can contain multiple SCHl sections; -1 replaces all of them.
+  const sectionA = makeFixture([2408, 2380]);
+  const sectionB = makeFixture([690, 2408]);
+  const multiMus = new Uint8Array(sectionA.length + sectionB.length);
+  multiMus.set(sectionA, 0); multiMus.set(sectionB, sectionA.length);
+  const multiParsed = EAMus.parseMus(multiMus);
+  assert.equal(multiParsed.sections.length, 2);
+  const allSamples = multiParsed.sections.reduce((sum, section) => sum + section.samples, 0);
+  const allWav = makeWav(allSamples);
+  const allResult = await EAMus.replaceSection(multiMus, allWav, -1);
+  assert.equal(allResult.sections, 2);
+  assert.equal(allResult.samples, allSamples);
+  assert.equal(EAMus.parseMus(allResult.bytes).sections.length, 2);
+  assert.equal(allResult.bytes.length, multiMus.length);
+  console.log("Browser EA MUS encoder test passed: section replacement and full soundtrack replacement.");
 })().catch(error => { console.error(error); process.exit(1); });
