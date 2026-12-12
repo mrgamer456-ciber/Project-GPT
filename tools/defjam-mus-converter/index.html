@@ -215,6 +215,37 @@ function makeZip(files){
  return new Blob([...locals,...centrals,end],{type:'application/zip'});
 }
 function refreshDecodeButton(){go.disabled=!(selected&&decodedMus&&subSelect.value!==''&&window.vgmstreamReady)}
+function readWavChunks(input){
+ const b=input instanceof Uint8Array?input:new Uint8Array(input);
+ if(b.length<44||String.fromCharCode(...b.slice(0,4))!=='RIFF'||String.fromCharCode(...b.slice(8,12))!=='WAVE')
+  throw Error('O vgmstream não gerou um WAV RIFF válido.');
+ let p=12,fmt=null,data=null;
+ while(p+8<=b.length){
+  const id=String.fromCharCode(...b.slice(p,p+4)),size=new DataView(b.buffer,b.byteOffset+p+4,4).getUint32(0,true);
+  const start=p+8,end=start+size;
+  if(end>b.length)throw Error('Chunk WAV truncado.');
+  if(id==='fmt ')fmt=b.slice(start,end);
+  if(id==='data')data=b.slice(start,end);
+  p=end+(size&1);
+ }
+ if(!fmt||!data)throw Error('O WAV não contém os blocos fmt e data.');
+ return {fmt,data};
+}
+function joinPcmWavs(wavs){
+ if(!wavs.length)throw Error('Nenhuma seção foi decodificada.');
+ const parts=wavs.map(readWavChunks),fmt=parts[0].fmt;
+ for(let i=1;i<parts.length;i++){
+  if(parts[i].fmt.length!==fmt.length||parts[i].fmt.some((v,j)=>v!==fmt[j]))
+   throw Error('As seções geraram formatos WAV diferentes; não é seguro juntá-las automaticamente.');
+ }
+ const total=parts.reduce((n,p)=>n+p.data.length,0),pad=total&1;
+ const out=new Uint8Array(12+8+fmt.length+(fmt.length&1)+8+total+pad),v=new DataView(out.buffer);
+ out.set([82,73,70,70],0);v.setUint32(4,out.length-8,true);out.set([87,65,86,69],8);
+ let p=12;out.set([102,109,116,32],p);v.setUint32(p+4,fmt.length,true);out.set(fmt,p+8);p+=8+fmt.length+(fmt.length&1);
+ out.set([100,97,116,97],p);v.setUint32(p+4,total,true);p+=8;
+ for(const part of parts){out.set(part.data,p);p+=part.data.length;}
+ return out;
+}
 fileEl.addEventListener('change',async()=>{
  selected=fileEl.files[0]||null;decodedMus=null;subSelect.disabled=true;
  subSelect.innerHTML='<option value="">Lendo arquivo…</option>';refreshDecodeButton();
@@ -233,6 +264,10 @@ fileEl.addEventListener('change',async()=>{
   }else{
    const parsed=EAMus.parseMus(data);decodedMus={kind:'schl',bytes:data,sections:parsed.sections};go.textContent='Converter seção para WAV';
    subSelect.innerHTML='';
+   const allOpt=document.createElement('option');allOpt.value='-1';
+   const totalSamples=parsed.sections.reduce((sum,section)=>sum+section.samples,0);
+   allOpt.textContent='Todas as seções (trilha completa) • '+(totalSamples/36000/60).toFixed(2)+' min';
+   subSelect.appendChild(allOpt);
    parsed.sections.forEach(section=>{
     const opt=document.createElement('option');opt.value=String(section.index);
     opt.textContent='Seção '+(section.index+1)+' • '+section.duration.toFixed(3)+' s • '+section.samples+' amostras';
@@ -279,26 +314,37 @@ go.addEventListener('click',async()=>{
    setTimeout(()=>URL.revokeObjectURL(url),30000);
    status.textContent='Concluído! '+files.length+' faixas foram decodificadas para WAV e reunidas em um ZIP ('+(zip.size/1048576).toFixed(2)+' MB).';
   }else{
-   const index=Number(subSelect.value),sectionBytes=EAMus.extractSection(decodedMus.bytes,index);
-   const inName='/input.asf',outName='/output.wav';
-   try{Module.FS.unlink(inName)}catch{}try{Module.FS.unlink(outName)}catch{}
-   status.textContent='Preparando seção '+(index+1)+' para o vgmstream…';
-   Module.FS.writeFile(inName,sectionBytes);
-   const stat=Module.FS.stat(inName);
-   if(stat.size!==sectionBytes.length)throw Error('O arquivo temporário ficou incompleto ('+stat.size+' de '+sectionBytes.length+' bytes).');
-   const check=Module.FS.readFile(inName);
-   if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
-    throw Error('A verificação do arquivo temporário falhou.');
-   status.textContent='Decodificando seção '+(index+1)+' para WAV…';
-   const exitCode=Module.callMain(['-o',outName,inName]);
-   if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream encerrou com código '+exitCode+'. '+vgmLogs.slice(-8).join(' | '));
-   const wav=Module.FS.readFile(outName);
-   if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
-    throw Error('A saída do vgmstream não é um WAV válido. '+vgmLogs.slice(-8).join(' | '));
+   const index=Number(subSelect.value);
+   const indices=index===-1?decodedMus.sections.map(section=>section.index):[index];
+   const wavParts=[];
+   for(let part=0;part<indices.length;part++){
+    const sectionIndex=indices[part],sectionBytes=EAMus.extractSection(decodedMus.bytes,sectionIndex);
+    const inName='/input_section_'+sectionIndex+'.asf',outName='/output_section_'+sectionIndex+'.wav';
+    try{Module.FS.unlink(inName)}catch{}try{Module.FS.unlink(outName)}catch{}
+    Module.FS.writeFile(inName,sectionBytes);
+    const stat=Module.FS.stat(inName);
+    if(stat.size!==sectionBytes.length)throw Error('A seção '+(sectionIndex+1)+' ficou incompleta no arquivo temporário.');
+    const check=Module.FS.readFile(inName);
+    if(check.length!==sectionBytes.length||String.fromCharCode(check[0],check[1],check[2],check[3])!=='SCHl')
+     throw Error('A verificação da seção '+(sectionIndex+1)+' falhou.');
+    status.textContent='Decodificando seção '+(sectionIndex+1)+' de '+indices.length+'…';
+    const exitCode=Module.callMain(['-o',outName,inName]);
+    if(exitCode!==0&&exitCode!==undefined)throw Error('vgmstream falhou na seção '+(sectionIndex+1)+': '+vgmLogs.slice(-8).join(' | '));
+    const wav=Module.FS.readFile(outName);
+    if(!wav||wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
+     throw Error('A seção '+(sectionIndex+1)+' não gerou um WAV válido.');
+    wavParts.push(new Uint8Array(wav));
+   }
+   const wav=indices.length===1?wavParts[0]:joinPcmWavs(wavParts);
    const blob=new Blob([wav],{type:'audio/wav'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'_secao'+(index+1)+'.wav';a.click();
+   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+(index===-1?'_trilha_completa':'_secao'+(index+1))+'.wav';a.click();
    setTimeout(()=>URL.revokeObjectURL(url),30000);
-   status.textContent='Concluído! Seção '+(index+1)+' exportada como WAV • '+(wav.length/1048576).toFixed(2)+' MB.';
+   const totalSeconds=wavParts.reduce((sum,part)=>sum+readWavChunks(part).data.length,0);
+   const durationText=(totalSeconds/(Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint32(28,true))*
+    Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint16(22,true))*
+    (Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint16(34,true))/8))).toFixed(2);
+   status.textContent='Concluído! '+indices.length+' seção(ões) exportadas em '+(index===-1?'um WAV com a trilha completa':'um WAV')+
+    ' • '+durationText+' s • '+(wav.length/1048576).toFixed(2)+' MB.';
   }
  }catch(error){
   status.textContent='Não foi possível converter para WAV: '+(error&&error.message?error.message:String(error))+
