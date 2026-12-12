@@ -1,0 +1,36 @@
+name: Test Def Jam EA-XA encoder prototype
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/defjam-mus-converter/ea_xa_encoder_prototype.py'
+      - '.github/workflows/test-defjam-encoder.yml'
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax check
+        run: python -m py_compile tools/defjam-mus-converter/ea_xa_encoder_prototype.py
+      - name: EA-XA frame and SCDl structure smoke test
+        run: |
+          python - <<'PY'
+          import importlib.util, struct
+          path = 'tools/defjam-mus-converter/ea_xa_encoder_prototype.py'
+          spec = importlib.util.spec_from_file_location('encoder', path)
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          frame, h1, h2 = mod.encode_frame([0] * 28, 0, 0)
+          assert len(frame) == 15
+          block = mod.make_scdl_block([[0] * 28, [0] * 28])
+          assert block[:4] == b'SCDl'
+          size, samples = struct.unpack_from('<II', block, 4)
+          assert size == len(block) == 58, (size, len(block))
+          assert samples == 28
+          off0, off1 = struct.unpack_from('<II', block, 12)
+          assert (off0, off1) == (0, 19), (off0, off1)
+          print('EA-XA frame and stereo SCDl smoke test passed')
+          PY
