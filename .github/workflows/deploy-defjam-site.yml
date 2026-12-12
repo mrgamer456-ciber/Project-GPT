@@ -1,6 +1,10 @@
 name: Publish Def Jam MUS converter site
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/deploy-defjam-site.yml"
+      - "tools/defjam-mus-converter/**"
   workflow_run:
     workflows: ["Build Def Jam MUS converter decoder"]
     types: [completed]
