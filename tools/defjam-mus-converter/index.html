@@ -34,10 +34,10 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 <h2>MUS → WAV</h2>
 <p class="sub">Lê as seções EA SCHl do MAIN.MUS e os bancos EA BNKl (como o LOADING0.MUS). No BNKl, extrai todas as faixas internas para WAV em um ZIP.</p>
 <label class="drop">Escolha um arquivo .MUS<br><input id="file" type="file" accept=".mus,.asf"></label>
-<div class="row"><label for="sub">Seção do arquivo:</label><select id="sub" disabled><option value="">Carregue um MUS</option></select><small id="decodeInfo">Cada seção será exportada em um WAV separado.</small></div>
+<div class="row"><label for="sub">Faixa/seção:</label><select id="sub" disabled><option value="">Carregue um MUS</option></select><small id="decodeInfo">Cada seção será exportada em um WAV separado.</small></div>
 <button id="go" disabled>Converter seção para WAV</button>
 <div id="status" class="status">Aguardando o arquivo…</div>
-<p class="sub"><b>Compatibilidade:</b> o site extrai cada bloco SCHl do MUS e o entrega ao vgmstream com extensão ASF, que é aceita pelo decodificador EA SCHl. Assim evita o erro de abrir diretamente o nome .MUS.</p>
+<p class="sub"><b>Compatibilidade:</b> seções SCHl são extraídas e decodificadas como ASF; bancos BNKl são enviados inteiros ao vgmstream, que seleciona as subsongs e exporta as faixas internas separadamente. O banco não é tratado como se fosse SCHl.</p>
 </section>
 <small>Projeto experimental • A reprodução final no PS2 ainda precisa ser confirmada no console.</small>
 </main>
@@ -149,20 +149,20 @@ function refreshDecodeButton(){go.disabled=!(selected&&decodedMus&&subSelect.val
 fileEl.addEventListener('change',async()=>{
  selected=fileEl.files[0]||null;decodedMus=null;subSelect.disabled=true;
  subSelect.innerHTML='<option value="">Lendo arquivo…</option>';refreshDecodeButton();
- if(!selected){status.textContent='Aguardando o arquivo…';subSelect.innerHTML='<option value="">Carregue um MUS</option>';return}
+ if(!selected){go.textContent='Converter seção para WAV';status.textContent='Aguardando o arquivo…';subSelect.innerHTML='<option value="">Carregue um MUS</option>';return}
  try{
   const data=new Uint8Array(await selected.arrayBuffer());
   const magic=String.fromCharCode(...data.slice(0,4));
   subSelect.innerHTML='';
   if(magic==='BNKl'||magic==='BNKb'){
-   const bank=parseEABank(data);decodedMus={kind:'bnk',bytes:data,bank};
+   const bank=parseEABank(data);decodedMus={kind:'bnk',bytes:data,bank};go.textContent='Extrair '+bank.tracks.length+' faixas para WAV (ZIP)';
    const opt=document.createElement('option');opt.value='-1';
    opt.textContent='Todas as '+bank.tracks.length+' faixas • exportar WAV em ZIP';
    subSelect.appendChild(opt);subSelect.disabled=false;
    decodeInfo.textContent=bank.tracks.length+' faixas de áudio detectadas no banco EA BNK.';
    status.textContent=selected.name+' reconhecido: banco '+bank.magic+', versão '+bank.version+', '+bank.tracks.length+' faixas válidas. O vgmstream vai decodificar cada faixa separadamente.';
   }else{
-   const parsed=EAMus.parseMus(data);decodedMus={kind:'schl',bytes:data,sections:parsed.sections};
+   const parsed=EAMus.parseMus(data);decodedMus={kind:'schl',bytes:data,sections:parsed.sections};go.textContent='Converter seção para WAV';
    subSelect.innerHTML='';
    parsed.sections.forEach(section=>{
     const opt=document.createElement('option');opt.value=String(section.index);
