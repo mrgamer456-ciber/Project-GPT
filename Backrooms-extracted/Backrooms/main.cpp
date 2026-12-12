@@ -61,9 +61,11 @@ static bool loadMenu(){
  char p[300];make_path(p,sizeof(p),"DATA/Menu/menu_bg.bmp");memset(&menuBg,0,sizeof(menuBg));return load_bmp(p,&menuBg);
 }
 static void drawMenu(){
- if(menuBg.Mem||menuBg.Vram)
+ if(menuBg.Mem||menuBg.Vram){
   gsKit_prim_sprite_texture(gs,&menuBg,0,0,0,0,gs->Width,gs->Height,menuBg.Width,menuBg.Height,0,GS_SETREG_RGBAQ(0x80,0x80,0x80,0x80,0));
- else gsKit_prim_sprite(gs,0,0,gs->Width,gs->Height,0,GS_SETREG_RGBAQ(18,16,12,0x80,0));
+ }else{
+  gsKit_prim_sprite(gs,0,0,gs->Width,gs->Height,0,GS_SETREG_RGBAQ(18,16,12,0x80,0));
+ }
  gsKit_prim_sprite(gs,gs->Width*.18f,gs->Height*.16f,gs->Width*.82f,gs->Height*.82f,1,GS_SETREG_RGBAQ(0,0,0,0x58,0));
  gsKit_fontm_print_scaled(gs,font,gs->Width*.34f,gs->Height*.22f,2,1.25f,GS_SETREG_RGBAQ(255,238,170,0x80,0),"BACKROOMS");
  if(menuPage==0){
