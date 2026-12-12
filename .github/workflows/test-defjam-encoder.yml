@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - 'tools/defjam-mus-converter/ea_xa_encoder_prototype.py'
+      - 'tools/defjam-mus-converter/test_ea_xa_roundtrip.py'
+      - 'tools/defjam-mus-converter/ea_mus_container.py'
+      - 'tools/defjam-mus-converter/ea_mus_writer.py'
       - '.github/workflows/test-defjam-encoder.yml'
 jobs:
   smoke-test:
@@ -14,8 +17,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Syntax check
-        run: python -m py_compile tools/defjam-mus-converter/ea_xa_encoder_prototype.py
-      - name: Independent EA-XA v1 short WAV round-trip
+        run: |
+          python -m py_compile tools/defjam-mus-converter/ea_xa_encoder_prototype.py
+          python -m py_compile tools/defjam-mus-converter/ea_mus_container.py
+          python -m py_compile tools/defjam-mus-converter/ea_mus_writer.py
+      - name: EA-XA round-trip and MAIN.MUS block-shape tests
         run: python tools/defjam-mus-converter/test_ea_xa_roundtrip.py
       - name: EA-XA frame and SCDl structure smoke test
         run: |
@@ -30,9 +36,9 @@ jobs:
           block = mod.make_scdl_block([[0] * 28, [0] * 28])
           assert block[:4] == b'SCDl'
           size, samples = struct.unpack_from('<II', block, 4)
-          assert size == len(block) == 58, (size, len(block))
+          assert size == len(block) == 60, (size, len(block))
           assert samples == 28
           off0, off1 = struct.unpack_from('<II', block, 12)
-          assert (off0, off1) == (0, 19), (off0, off1)
+          assert (off0, off1) == (0, 20), (off0, off1)
           print('EA-XA frame and stereo SCDl smoke test passed')
           PY
