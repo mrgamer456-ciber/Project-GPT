@@ -19,6 +19,27 @@ static int obamaSamples=0,michaelSamples=0;
 static unsigned int audioPhase=0;
 static int footTimer=0,dashPulse=0;
 static float ambiencePhase=0.0f;
+static const char *maze[]={
+"##############################",
+"#..........#...........#######",
+"#.####.....#.....####...######",
+"#....#...........#......######",
+"###..#..#####....#..###..#####",
+"#......#.....#...........#####",
+"#.####.#.....#.#####.###.#####",
+"#......#.....#.....#.....#####",
+"#..########..###...#..##..####",
+"#..............#.........#####",
+"#.####..#####..#.#####....####",
+"#....#......#..#.....#....####",
+"##...#..##..#..###...#..######",
+"#......#....#......#........##",
+"#..####.....####...#..####...#",
+"#............................#",
+"##############################"
+};
+static int MW=30,MH=17;
+static float clampf(float x,float a,float b){return x<a?a:(x>b?b:x);}
 static bool readWav(const char *path,s16 **samples,int *count){
  FILE *f=fopen(path,"rb");if(!f)return false;
  unsigned char h[12];if(fread(h,1,12,f)!=12||memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4)){fclose(f);return false;}
@@ -66,27 +87,7 @@ static void audioUpdate(float nearest,bool dash,bool moving){
  }
 }
 
-static const char *maze[]={
-"##############################",
-"#..........#...........#######",
-"#.####.....#.....####...######",
-"#....#...........#......######",
-"###..#..#####....#..###..#####",
-"#......#.....#...........#####",
-"#.####.#.....#.#####.###.#####",
-"#......#.....#.....#.....#####",
-"#..########..###...#..##..####",
-"#..............#.........#####",
-"#.####..#####..#.#####....####",
-"#....#......#..#.....#....####",
-"##...#..##..#..###...#..######",
-"#......#....#......#........##",
-"#..####.....####...#..####...#",
-"#............................#",
-"##############################"
-};
-static int MW=30,MH=17;
-static float clampf(float x,float a,float b){return x<a?a:(x>b?b:x);}
+
 static float norm(float a){while(a>PI)a-=2*PI;while(a<-PI)a+=2*PI;return a;}
 static bool wall(int x,int y){if(x<0||y<0||x>=MW||y>=MH)return true;return maze[y][x]=='#';}
 static bool blocked(float x,float y){return wall((int)(x-.18f),(int)(y-.18f))||wall((int)(x+.18f),(int)(y-.18f))||wall((int)(x-.18f),(int)(y+.18f))||wall((int)(x+.18f),(int)(y+.18f));}
