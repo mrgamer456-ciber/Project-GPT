@@ -67,9 +67,8 @@ struct Enemy{float x,y,speed;int kind,wait;};
 static Enemy enemy[2];
 static void audioUpdate(float nearest,bool dash,bool moving){
  static s16 mix[512];
- int active=-1;
- if(nearest<10.0f)active=(enemy[0].kind==0)?0:1;
- for(int i=0;i<2;i++){float dx=enemy[i].x-px,dy=enemy[i].y-py,d=sqrtf(dx*dx+dy*dy);if(d<10.0f&&(active<0||d<nearest)){nearest=d;active=enemy[i].kind;}}
+ int active=-1;float best=10.0f;
+ for(int i=0;i<2;i++){float dx=enemy[i].x-px,dy=enemy[i].y-py,d=sqrtf(dx*dx+dy*dy);if(d<best){best=d;active=enemy[i].kind;}}
  if(dash)dashPulse=18;
  if(moving&&++footTimer>22){footTimer=0;dashPulse=dashPulse<5?5:dashPulse;}
  if(!moving)footTimer=0;
@@ -175,10 +174,10 @@ void game_update(const PadState &p){
  float speed=running?.105f:.060f;
  if(running)stamina-=.42f;else stamina+=.18f;stamina=clampf(stamina,0,100);
  float cs=cosf(yaw),sn=sinf(yaw);movePlayer((sn*f+cs*s)*speed,(cs*f-sn*s)*speed);
- if((p.held&PAD_L3)&&running&&stamina>8){movePlayer((sn*f+cs*s)*.10f,(cs*f-sn*s)*.10f);stamina-=8;}
+ if((p.pressed&PAD_L3)&&running&&stamina>8){movePlayer((sn*f+cs*s)*.10f,(cs*f-sn*s)*.10f);stamina-=8;}
  if(damageWait>0)damageWait--;
  float closest=99.0f;for(int k=0;k<2;k++){float ax=enemy[k].x-px,ay=enemy[k].y-py,ad=sqrtf(ax*ax+ay*ay);if(ad<closest)closest=ad;}
- audioUpdate(closest,(p.held&PAD_L3)&&running,m>.08f);
+ audioUpdate(closest,(p.pressed&PAD_L3)&&running,m>.08f);
  for(int i=0;i<2;i++){
   Enemy *e=&enemy[i];float dx=px-e->x,dy=py-e->y,d=sqrtf(dx*dx+dy*dy);
   if(d<10&&d>.001f){float vx=dx/d,vy=dy/d,step=e->speed/60.0f;
