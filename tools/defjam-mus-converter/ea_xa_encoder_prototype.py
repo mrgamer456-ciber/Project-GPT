@@ -47,7 +47,7 @@ def encode_frame(samples: list[int], hist1: int, hist2: int):
             error = 0
             for target in padded:
                 predicted = (c1 * h1 + c2 * h2 + 128) >> 8
-                step = 1 << (12 - shift) if shift <= 12 else 1
+                step = 2.0 ** (12 - shift)
                 q = int(round((target - predicted) / step))
                 q = max(-8, min(7, q))
                 decoded = _decode_nibble(q & 0xF, shift, c1, c2, h1, h2)
