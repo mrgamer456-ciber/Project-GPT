@@ -215,6 +215,7 @@ function makeZip(files){
  return new Blob([...locals,...centrals,end],{type:'application/zip'});
 }
 function refreshDecodeButton(){go.disabled=!(selected&&decodedMus&&subSelect.value!==''&&window.vgmstreamReady)}
+// Mantém a compatibilidade ASF do fluxo antigo (arquivo temporário input.asf), agora com um temporário por seção.
 function readWavChunks(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(input);
  if(b.length<44||String.fromCharCode(...b.slice(0,4))!=='RIFF'||String.fromCharCode(...b.slice(8,12))!=='WAVE')
