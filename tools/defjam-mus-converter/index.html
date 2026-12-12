@@ -58,13 +58,17 @@ musSource.addEventListener('change',async()=>{
   try{
     parsedMus=EAMus.parseMus(await file.arrayBuffer());
     musSection.innerHTML='';
+    const allOption=document.createElement('option');allOption.value='-1';
+    const allSamples=parsedMus.sections.reduce((sum,section)=>sum+section.samples,0);
+    allOption.textContent='Todas as seções (trilha completa) • '+allSamples+' amostras • '+(allSamples/36000).toFixed(3)+' s';
+    musSection.appendChild(allOption);
     for(const section of parsedMus.sections){
       const option=document.createElement('option');option.value=String(section.index);
       option.textContent='Seção '+(section.index+1)+' • '+section.duration.toFixed(3)+' s • '+section.samples+' amostras • '+section.audioBlocks+' blocos';
       musSection.appendChild(option);
     }
     musSection.disabled=false;
-    encodeStatus.textContent='MAIN.MUS lido: '+parsedMus.sections.length+' seções encontradas. Escolha a seção e carregue o WAV.';
+    encodeStatus.textContent='MAIN.MUS lido: '+parsedMus.sections.length+' seções. Se o WAV for a trilha inteira, escolha “Todas as seções (trilha completa)”.';
   }catch(error){musSection.innerHTML='<option value="">Arquivo não reconhecido</option>';encodeStatus.textContent='Erro ao ler MUS: '+error.message;parsedMus=null}
   refreshEncodeButton();
 });
@@ -82,7 +86,7 @@ encodeGo.addEventListener('click',async()=>{
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=musFile.name.replace(/\.mus$/i,'')+'_secao'+(index+1)+'_convertido.mus';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
-    encodeStatus.textContent='Concluído! '+result.blocks+' blocos substituídos • '+result.duration.toFixed(3)+' s • '+result.bytes.length+' bytes. O arquivo foi enviado para os downloads.';
+    encodeStatus.textContent='Concluído! '+result.sections+' seção(ões) e '+result.blocks+' blocos substituídos • '+result.duration.toFixed(3)+' s • '+result.bytes.length+' bytes. O arquivo foi enviado para os downloads.';
   }catch(error){encodeStatus.textContent='Não foi possível gerar o MUS: '+(error&&error.message?error.message:String(error))}
   finally{refreshEncodeButton()}
 });
