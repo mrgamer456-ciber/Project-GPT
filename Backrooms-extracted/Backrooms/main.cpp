@@ -53,6 +53,52 @@ static PadState readPad(){
   if(fabsf(lx)<.12f)lx=0;if(fabsf(ly)<.12f)ly=0;if(fabsf(rx)<.12f)rx=0;if(fabsf(ry)<.12f)ry=0;
  }p.lx=lx;p.ly=ly;p.rx=rx;p.ry=ry;return p;
 }
+
+#ifndef NO_MENU
+static GSTEXTURE menuBg;
+static int menuChoice=0,menuPage=0;
+static bool loadMenu(){
+ char p[300];make_path(p,sizeof(p),"DATA/Menu/menu_bg.bmp");memset(&menuBg,0,sizeof(menuBg));return load_bmp(p,&menuBg);
+}
+static void drawMenu(){
+ if(menuBg.Mem||menuBg.Vram)
+  gsKit_prim_sprite_texture(gs,&menuBg,0,0,0,0,gs->Width,gs->Height,menuBg.Width,menuBg.Height,0,GS_SETREG_RGBAQ(0x80,0x80,0x80,0x80,0));
+ else gsKit_prim_sprite(gs,0,0,gs->Width,gs->Height,0,GS_SETREG_RGBAQ(18,16,12,0x80,0));
+ gsKit_prim_sprite(gs,gs->Width*.18f,gs->Height*.16f,gs->Width*.82f,gs->Height*.82f,1,GS_SETREG_RGBAQ(0,0,0,0x58,0));
+ gsKit_fontm_print_scaled(gs,font,gs->Width*.34f,gs->Height*.22f,2,1.25f,GS_SETREG_RGBAQ(255,238,170,0x80,0),"BACKROOMS");
+ if(menuPage==0){
+  const char *items[3]={"INICIAR","OPCOES","CREDITOS"};
+  for(int i=0;i<3;i++){
+   u64 color=i==menuChoice?GS_SETREG_RGBAQ(255,220,90,0x80,0):GS_SETREG_RGBAQ(220,220,210,0x80,0);
+   gsKit_fontm_print_scaled(gs,font,gs->Width*.40f,gs->Height*(.43f+i*.105f),2,.82f,color,items[i]);
+   if(i==menuChoice)gsKit_fontm_print_scaled(gs,font,gs->Width*.34f,gs->Height*(.43f+i*.105f),2,.82f,color,">");
+  }
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.29f,gs->Height*.78f,2,.48f,GS_SETREG_RGBAQ(220,220,210,0x80,0),"CIMA/BAIXO: SELECIONAR   X: CONFIRMAR");
+ }else if(menuPage==1){
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.30f,gs->Height*.45f,2,.72f,GS_SETREG_RGBAQ(240,230,190,0x80,0),"CONTROLES");
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.25f,gs->Height*.54f,2,.48f,GS_SETREG_RGBAQ(230,230,220,0x80,0),"ANALOGICOS: MOVER E OLHAR");
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.25f,gs->Height*.61f,2,.48f,GS_SETREG_RGBAQ(230,230,220,0x80,0),"R1: CORRER   L3: DASH   L1: LANTERNA");
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.33f,gs->Height*.76f,2,.48f,GS_SETREG_RGBAQ(255,220,90,0x80,0),"CIRCULO: VOLTAR");
+ }else{
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.35f,gs->Height*.47f,2,.72f,GS_SETREG_RGBAQ(240,230,190,0x80,0),"CREDITOS");
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.31f,gs->Height*.58f,2,.52f,GS_SETREG_RGBAQ(230,230,220,0x80,0),"FEITO COM AJUDA DO CHATGPT");
+  gsKit_fontm_print_scaled(gs,font,gs->Width*.33f,gs->Height*.76f,2,.48f,GS_SETREG_RGBAQ(255,220,90,0x80,0),"CIRCULO: VOLTAR");
+ }
+}
+static bool menuLoop(){
+ loadMenu();
+ for(;;){
+  PadState p=readPad();
+  if(menuPage==0){
+   if(p.pressed&PAD_UP)menuChoice=(menuChoice+2)%3;
+   if(p.pressed&PAD_DOWN)menuChoice=(menuChoice+1)%3;
+   if(p.pressed&PAD_CROSS){if(menuChoice==0)return true;menuPage=menuChoice;}
+  }else if(p.pressed&PAD_CIRCLE)menuPage=0;
+  gsKit_clear(gs,GS_SETREG_RGBAQ(0,0,0,0,0));drawMenu();gsKit_queue_exec(gs);gsKit_sync_flip(gs);
+ }
+}
+#endif
+
 int main(int argc,char**argv){
  if(argc>0&&argv[0]){strncpy(base,argv[0],sizeof(base)-1);char*s=strrchr(base,'/');if(s)s[1]=0;else base[0]=0;}
  SifInitRpc(0);sbv_patch_enable_lmb();sbv_patch_disable_prefix_check();
@@ -60,7 +106,11 @@ int main(int argc,char**argv){
  gs=gsKit_init_global();dmaKit_init(D_CTRL_RELE_OFF,D_CTRL_MFD_OFF,D_CTRL_STS_UNSPEC,D_CTRL_STD_OFF,D_CTRL_RCYC_8,1<<DMA_CHANNEL_GIF);dmaKit_chan_init(DMA_CHANNEL_GIF);
  gs->PrimAlphaEnable=GS_SETTING_ON;gs->ZBuffering=GS_SETTING_OFF;gs->DoubleBuffering=GS_SETTING_ON;gsKit_init_screen(gs);gsKit_mode_switch(gs,GS_ONESHOT);
  font=gsKit_init_fontm();gsKit_fontm_upload(gs,font);initPad();
+#ifndef NO_MENU
+ if(menuLoop())game_init();
+#else
  game_init();
+#endif
  for(;;){PadState p=readPad();game_update(p);gsKit_clear(gs,GS_SETREG_RGBAQ(0,0,0,0,0));game_draw();gsKit_queue_exec(gs);gsKit_sync_flip(gs);}
  return 0;
 }
