@@ -133,7 +133,9 @@ function wavToMp3(buf){
  const tail=enc.flush();if(tail.length)parts.push(new Uint8Array(tail));
  return new Blob(parts,{type:'audio/mpeg'});
 }
+let vgmLogs=[];
 go.addEventListener('click',async()=>{
+ vgmLogs=[];
  if(!selected)return;go.disabled=true;
  try{
   status.textContent='Carregando o decodificador…';
