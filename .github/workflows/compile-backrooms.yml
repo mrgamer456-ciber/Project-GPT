@@ -46,20 +46,31 @@ jobs:
         working-directory: Backrooms-extracted/Backrooms
         run: python3 gen_textures.py
 
-      - name: Compilar ELF
+      - name: Compilar ELF sem menu
         working-directory: Backrooms-extracted/Backrooms
         run: |
           set -euo pipefail
           make clean
-          make
-          test -s backrooms.elf
-          file backrooms.elf
-          ls -lh backrooms.elf
+          make EE_BIN=backrooms-sem-menu.elf EE_CXXFLAGS="-O2 -G0 -fno-exceptions -fno-rtti -DNO_MENU"
+          test -s backrooms-sem-menu.elf
+          file backrooms-sem-menu.elf
 
-      - name: Publicar ELF
+      - name: Compilar ELF com menu
+        working-directory: Backrooms-extracted/Backrooms
+        run: |
+          set -euo pipefail
+          make clean
+          make EE_BIN=backrooms-com-menu.elf
+          test -s backrooms-com-menu.elf
+          file backrooms-com-menu.elf
+          ls -lh backrooms-sem-menu.elf backrooms-com-menu.elf
+
+      - name: Publicar os dois ELF
         uses: actions/upload-artifact@v4
         with:
-          name: Backrooms-PS2-ELF
-          path: Backrooms-extracted/Backrooms/backrooms.elf
+          name: Backrooms-PS2-2-ELFs
+          path: |
+            Backrooms-extracted/Backrooms/backrooms-sem-menu.elf
+            Backrooms-extracted/Backrooms/backrooms-com-menu.elf
           if-no-files-found: error
           retention-days: 14
