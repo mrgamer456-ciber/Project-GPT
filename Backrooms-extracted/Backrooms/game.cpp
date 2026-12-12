@@ -66,6 +66,7 @@ static void soundInit(){
 struct Enemy{float x,y,speed;int kind,wait;};
 static Enemy enemy[2];
 static void audioUpdate(float nearest,bool dash,bool moving){
+ (void)nearest;
  static s16 mix[512];
  int active=-1;float best=10.0f;
  for(int i=0;i<2;i++){float dx=enemy[i].x-px,dy=enemy[i].y-py,d=sqrtf(dx*dx+dy*dy);if(d<best){best=d;active=enemy[i].kind;}}
@@ -94,9 +95,6 @@ static bool wall(int x,int y){if(x<0||y<0||x>=MW||y>=MH)return true;return maze[
 static bool blocked(float x,float y){return wall((int)(x-.18f),(int)(y-.18f))||wall((int)(x+.18f),(int)(y-.18f))||wall((int)(x-.18f),(int)(y+.18f))||wall((int)(x+.18f),(int)(y+.18f));}
 static void movePlayer(float dx,float dy){if(!blocked(px+dx,py))px+=dx;if(!blocked(px,py+dy))py+=dy;}
 static bool texture(const char *p,GSTEXTURE *t){char q[300];make_path(q,sizeof(q),p);memset(t,0,sizeof(*t));return load_bmp(q,t);}
-
-struct Enemy{float x,y,speed;int kind,wait;};
-static Enemy enemy[2];
 
 void game_init(){
  texture("DATA/Texturas/wall_paper.bmp",&wallT);
