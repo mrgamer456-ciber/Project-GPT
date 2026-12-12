@@ -38,3 +38,9 @@ jobs:
           cd ../..
           git add tools/defjam-mus-converter/wasm tools/defjam-mus-converter/DefJam-Converter.zip
           if git diff --cached --quiet; then echo "No generated files changed"; else git commit -m "Build Def Jam MUS WebAssembly decoder"; git push; fi
+      - name: Upload decoder runtime for compatibility checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: vgmstream-wasm-runtime
+          path: tools/defjam-mus-converter/wasm/
+          if-no-files-found: error
