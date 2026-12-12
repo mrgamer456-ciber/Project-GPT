@@ -31,7 +31,7 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 </section>
 
 <section class="panel">
-<h2>8 WAV → LOADING0.MUS</h2>
+<h2>8 WAV → LOADING0.MUS (reconstrução)</h2>
 <p class="sub">Reconstrói o banco original com as oito faixas. Use o LOADING0.MUS original como molde e os oito WAVs extraídos pelo conversor.</p>
 <label class="drop">1. LOADING0.MUS original (BNKl)<br><input id="bankSource" type="file" accept=".mus"></label>
 <label class="drop">2. Selecione os 8 WAVs (PCM16 estéreo, 24.000 Hz)<br><input id="bankWavs" type="file" accept=".wav,audio/wav" multiple></label>
@@ -43,12 +43,12 @@ a{color:#9db4ff}.panel{padding:18px 0}.panel+ .panel{border-top:1px solid #3b465
 
 <section class="panel">
 <h2>MUS → WAV</h2>
-<p class="sub">Lê as seções EA SCHl do MAIN.MUS e os bancos EA BNKl (como o LOADING0.MUS). No BNKl, extrai todas as faixas internas para WAV em um ZIP.</p>
+<p class="sub">Lê as seções EA SCHl do MAIN.MUS e bancos EA BNKl, incluindo <b>LOADING0.MUS e OVERLAY0.MUS</b>. No BNKl, detecta a quantidade de faixas do próprio arquivo e extrai todas para WAV em um ZIP. O OVERLAY0.MUS foi testado: 9 faixas extraídas.</p>
 <label class="drop">Escolha um arquivo .MUS<br><input id="file" type="file" accept=".mus,.asf"></label>
 <div class="row"><label for="sub">Faixa/seção:</label><select id="sub" disabled><option value="">Carregue um MUS</option></select><small id="decodeInfo">Cada seção será exportada em um WAV separado.</small></div>
 <button id="go" disabled>Converter seção para WAV</button>
 <div id="status" class="status">Aguardando o arquivo…</div>
-<p class="sub"><b>Compatibilidade:</b> seções SCHl são extraídas e decodificadas como ASF; bancos BNKl são enviados inteiros ao vgmstream, que seleciona as subsongs e exporta as faixas internas separadamente. O banco não é tratado como se fosse SCHl.</p>
+<p class="sub"><b>Compatibilidade:</b> arquivos com assinatura EA BNKl (BNKl/BNKb), como LOADING0.MUS e OVERLAY0.MUS, são reconhecidos pelo cabeçalho. A quantidade de faixas é detectada automaticamente; o conversor não presume que todo banco tenha 8 faixas. Seções SCHl do MAIN.MUS continuam sendo processadas separadamente. A extração foi confirmada em OVERLAY0.MUS com 9 faixas.</p>
 </section>
 <small>Projeto experimental • A reprodução final no PS2 ainda precisa ser confirmada no console.</small>
 </main>
@@ -292,7 +292,7 @@ go.addEventListener('click',async()=>{
  try{
   if(!window.Module||!Module.FS||!Module.callMain)throw Error('O decodificador ainda está inicializando. Aguarde e tente novamente.');
   if(decodedMus.kind==='bnk'){
-   const inName='/input.bnk',prefix='loading0_track_';
+   const inName='/input.bnk',prefix='bank_track_';
    for(const name of Module.FS.readdir('/')){
     if(name.startsWith(prefix)&&name.toLowerCase().endsWith('.wav')){try{Module.FS.unlink('/'+name)}catch{}}
    }
@@ -308,12 +308,13 @@ go.addEventListener('click',async()=>{
     const wav=Module.FS.readFile('/'+names[i]);
     if(wav.length<44||String.fromCharCode(wav[0],wav[1],wav[2],wav[3])!=='RIFF')
      throw Error('A faixa '+(i+1)+' não gerou um WAV válido.');
-    files.push({name:'LOADING0_faixa_'+String(i+1).padStart(2,'0')+'.wav',data:new Uint8Array(wav)});
+    const bankBase=selected.name.replace(/\.mus$/i,'');
+    files.push({name:bankBase+'_faixa_'+String(i+1).padStart(2,'0')+'.wav',data:new Uint8Array(wav)});
    }
    const zip=makeZip(files),url=URL.createObjectURL(zip),a=document.createElement('a');
-   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'-8-faixas-WAV.zip';a.click();
+   a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+'-'+files.length+'-faixas-WAV.zip';a.click();
    setTimeout(()=>URL.revokeObjectURL(url),30000);
-   status.textContent='Concluído! '+files.length+' faixas foram decodificadas para WAV e reunidas em um ZIP ('+(zip.size/1048576).toFixed(2)+' MB).';
+   status.textContent='Concluído! '+files.length+' faixas de '+selected.name+' foram decodificadas para WAV e reunidas em um ZIP ('+(zip.size/1048576).toFixed(2)+' MB).';
   }else{
    const index=Number(subSelect.value);
    const indices=index===-1?decodedMus.sections.map(section=>section.index):[index];
@@ -367,7 +368,7 @@ window.Module={
  noExitRuntime:true,
  onRuntimeInitialized:function(){
   window.vgmstreamReady=!!(window.Module.FS&&window.Module.callMain);
-  status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha MAIN.MUS (SCHl) ou LOADING0.MUS (BNKl).':'O decodificador iniciou, mas faltam funções necessárias.';
+  status.textContent=window.vgmstreamReady?'Decodificador carregado! Escolha MAIN.MUS (SCHl) ou um banco EA BNKl, como LOADING0.MUS/OVERLAY0.MUS.':'O decodificador iniciou, mas faltam funções necessárias.';
   refreshDecodeButton();
  },
  print:function(t){vgmLogs.push(String(t));console.log('[vgmstream]',t)},
