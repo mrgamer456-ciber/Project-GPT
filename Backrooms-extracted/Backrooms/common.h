@@ -3,8 +3,7 @@
 #include <tamtypes.h>
 #include <gsKit.h>
 #include <gsToolkit.h>
-#define PAD_L1 0x0004
-#define PAD_L3 0x0002
+#include <libpad.h>
 #define PAD_R1 0x0800
 struct PadState { u32 held,pressed; float lx,ly,rx,ry; };
 extern GSGLOBAL *gs;
