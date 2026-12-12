@@ -78,6 +78,16 @@
     return { bytes, sections };
   }
 
+  function extractSection(input, sectionIndex) {
+    const parsed = parseMus(input);
+    const section = parsed.sections[sectionIndex];
+    if (!section) fail("Número de seção fora do intervalo.");
+    const lastChunk = section.chunks[section.chunks.length - 1];
+    if (!lastChunk || lastChunk.id !== "SCEl")
+      fail("A seção selecionada não terminou corretamente em SCEl.");
+    return parsed.bytes.slice(section.start, lastChunk.offset + lastChunk.size);
+  }
+
   function readPcmWav(input) {
     const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
     if (bytes.length < 44 || sig(bytes, 0) !== "RIFF" || sig(bytes, 8) !== "WAVE")
@@ -237,7 +247,7 @@
       sections: selectedSections.length };
   }
 
-  const api = { parseMus, readPcmWav, encodeFrame, makeScdlBlock, replaceSection };
+  const api = { parseMus, extractSection, readPcmWav, encodeFrame, makeScdlBlock, replaceSection };
   root.EAMus = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
