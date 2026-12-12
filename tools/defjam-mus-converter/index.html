@@ -340,7 +340,7 @@ go.addEventListener('click',async()=>{
    a.href=url;a.download=selected.name.replace(/\.mus$/i,'')+(index===-1?'_trilha_completa':'_secao'+(index+1))+'.wav';a.click();
    setTimeout(()=>URL.revokeObjectURL(url),30000);
    const totalSeconds=wavParts.reduce((sum,part)=>sum+readWavChunks(part).data.length,0);
-   const durationText=(totalSeconds/(Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint32(28,true))*
+   const durationText=(totalSeconds/(Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint32(24,true))*
     Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint16(22,true))*
     (Number(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint16(34,true))/8))).toFixed(2);
    status.textContent='Concluído! '+indices.length+' seção(ões) exportadas em '+(index===-1?'um WAV com a trilha completa':'um WAV')+
