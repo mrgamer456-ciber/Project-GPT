@@ -207,19 +207,17 @@
     if (!selectedSections.length || selectedSections.some(section => !section))
       fail("Número de seção fora do intervalo.");
     const totalNeeded = selectedSections.reduce((sum, section) => sum + section.samples, 0);
-    // vgmstream pode arredondar alguns samples ao exportar muitas seções em um WAV único.
-    // Corrige somente diferenças minúsculas (até 10 ms); diferenças maiores continuam sendo erro.
-    const SAMPLE_TOLERANCE = 360;
+    // Pequenas diferenças podem surgir no WAV exportado pelo vgmstream.
+    // Ajusta automaticamente até 100 ms: completa com silêncio se faltar áudio
+    // ou corta o excedente. Diferenças maiores continuam sendo erro.
+    const SAMPLE_TOLERANCE = 3600;
     const sampleDifference = totalNeeded - wav.samples;
     let adjustedSamples = 0;
     if (sampleDifference !== 0 && Math.abs(sampleDifference) <= SAMPLE_TOLERANCE) {
       const adjustedChannels = wav.channels.map(channel => {
         const adjusted = new Int16Array(totalNeeded);
         adjusted.set(channel.subarray(0, totalNeeded));
-        if (sampleDifference > 0 && channel.length > 0) {
-          // Repete o último valor por poucos samples para evitar um corte brusco no fim.
-          adjusted.fill(channel[channel.length - 1], channel.length);
-        }
+        // Int16Array já inicia zerado: as amostras ausentes viram silêncio.
         return adjusted;
       });
       wav.channels = adjustedChannels;
