@@ -56,7 +56,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
   $('upBtn').disabled=!currentFolder;
   const dirs=new Set(),files=[];
   entries.forEach((e,i)=>{
-   const path=e.name.replace(/\\\\/g,'/').split('/').filter(Boolean);
+   const path=e.name.split(String.fromCharCode(92)).join('/').split('/').filter(Boolean);
    const parent=path.slice(0,-1).join('/');
    if(parent===currentFolder){files.push({e,i,label:path[path.length-1]||e.name});}
    else if(path.length>parts.length&&path.slice(0,parts.length).join('/')===currentFolder&&path.length>parts.length){dirs.add(path[parts.length]);}
