@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Audio Tool — Project-GPT</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#142137;--panel2:#101b2d;--line:#2b3b55;--text:#edf4ff;--muted:#a6b6ce;--accent:#72e0c0;--blue:#8dbbff;--danger:#ff8b8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#203b5a 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+body.xbox{--bg:#07150e;--panel:#10271b;--panel2:#0b1d14;--line:#28523a;--accent:#7ee787;--blue:#9de9a9}
+body.aero{--bg:#182638;--panel:#29425d;--panel2:#20364e;--line:#58718d;--accent:#9fe3ff;--blue:#d0edff}
+header{max-width:1180px;margin:auto;padding:25px 18px 12px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:8px 0}header p{color:var(--muted);margin:8px 0}
+main{max-width:1180px;margin:auto;padding:12px 18px 55px}.toolbar,.panel{background:linear-gradient(155deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:14px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
+button,select,input{font:inherit}button,.filebtn,select{border:1px solid var(--line);border-radius:9px;background:#1c3049;color:var(--text);padding:10px 13px;cursor:pointer}body.xbox button,body.xbox .filebtn,body.xbox select{background:#153b25}body.aero button,body.aero .filebtn,body.aero select{background:#365774}
+button.primary,.filebtn.primary{background:var(--accent);color:#092018;border-color:var(--accent);font-weight:800}button:disabled{opacity:.45;cursor:not-allowed}button:hover,.filebtn:hover{filter:brightness(1.12)}
+input[type=file]{display:none}input[type=number],input[type=text]{width:100%;min-width:0;background:#0c1727;border:1px solid var(--line);color:var(--text);padding:9px;border-radius:8px}label{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:14px}.panel h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.tracklist{display:grid;gap:8px}.track{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0e1a2b;min-width:0}.track.active{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.track button{padding:6px 9px}.trackname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag{font-size:11px;color:var(--accent);border:1px solid var(--line);padding:3px 6px;border-radius:20px}
+.wavewrap{background:#091321;border:1px solid var(--line);border-radius:10px;padding:8px;margin:10px 0}canvas{width:100%;height:112px;display:block}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{min-width:0}.field.full{grid-column:1/-1}.rangehint{font-size:12px;color:var(--muted);margin-top:5px}.checkgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.check{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:13px}.check input{accent-color:var(--accent)}
+.status{padding:10px 12px;border-radius:9px;background:#0c1727;color:var(--muted);border:1px solid var(--line);margin-top:10px;white-space:pre-wrap}.status.good{color:var(--accent)}.status.bad{color:var(--danger)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.small{font-size:12px}.footer{color:var(--muted);font-size:12px;text-align:center;margin:18px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.toolbar{gap:7px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.controls{grid-template-columns:1fr}.checkgrid{grid-template-columns:1fr}.track{gap:6px}.tag{display:none}}
+</style></head>
+<body>
+<header><div class="eyebrow">Project-GPT · Laboratório de áudio</div><h1>🎧 Audio Tool</h1><p>Edite, combine e exporte seus áudios diretamente no navegador. Seus arquivos não são enviados para nenhum servidor.</p></header>
+<main>
+<section class="toolbar">
+<label class="filebtn primary" for="files">＋ Importar áudio(s)</label><input id="files" type="file" accept=".m4a,.ogg,.wav,.mp3,audio/*" multiple>
+<button id="play" disabled>▶ Reproduzir</button><button id="stop" disabled>■ Parar</button>
+<button id="remove" disabled>Remover faixa</button><span class="spacer"></span>
+<label class="small" for="theme">Tema</label><select id="theme"><option value="ps2">PS2</option><option value="xbox">Xbox</option><option value="aero">Aero</option></select>
+</section>
+<div class="grid">
+<section class="panel"><h2>📂 Faixas do projeto</h2><div id="tracks" class="tracklist"><p class="muted">Importe um ou mais arquivos para começar.</p></div><div class="wavewrap"><canvas id="wave" width="1000" height="150"></canvas></div><div class="rangehint" id="duration">Nenhum áudio selecionado</div></section>
+<section class="panel"><h2>✂️ Edição da faixa selecionada</h2>
+<div class="controls">
+<div class="field"><label for="start">Cortar início (segundos)</label><input id="start" type="number" min="0" step=".01" value="0"></div>
+<div class="field"><label for="end">Cortar final (segundos)</label><input id="end" type="number" min="0" step=".01" value="0"></div>
+<div class="field"><label for="fadein">Fade-in (segundos)</label><input id="fadein" type="number" min="0" step=".1" value="0"></div>
+<div class="field"><label for="fadeout">Fade-out (segundos)</label><input id="fadeout" type="number" min="0" step=".1" value="0"></div>
+<div class="field full"><label for="volume">Volume: <span id="voltxt">100%</span></label><input id="volume" type="range" min="0" max="200" value="100" style="width:100%;accent-color:var(--accent)"></div>
+</div>
+<p class="muted small">Os cortes definem o trecho que será mantido. Fade-in e fade-out são aplicados ao áudio exportado.</p>
+</section>
+</div>
+<section class="panel"><h2>✨ Efeitos de áudio</h2><div class="checkgrid">
+<label class="check"><input type="checkbox" id="normalize"> Normalizar volume</label>
+<label class="check"><input type="checkbox" id="echo"> Eco</label>
+<label class="check"><input type="checkbox" id="reverb"> Reverberação leve</label>
+<label class="check"><input type="checkbox" id="distort"> Distorção</label>
+<label class="check"><input type="checkbox" id="reverse"> Inverter áudio</label>
+<label class="check"><input type="checkbox" id="bass"> Reforçar graves</label>
+</div>
+<div class="actions"><button id="preview" disabled>▶ Prévia com efeitos</button><button id="export" class="primary" disabled>⬇ Exportar faixa selecionada WAV</button><button id="join" disabled>＋ Juntar todas as faixas e exportar</button></div>
+<div id="status" class="status">Pronto para importar. Formato de saída: WAV · PCM 16 bits · 36.000 Hz.</div>
+</section>
+<p class="footer">Processamento local · WAV PCM 16-bit / 36 kHz · A compatibilidade de M4A depende do codec e do navegador.</p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const files=$('files'),tracksEl=$('tracks'),canvas=$('wave'),ctx=canvas.getContext('2d');
+let audioCtx=null,tracks=[],selected=-1,player=null,playUrl=null;
+const say=(m,type='')=>{$('status').textContent=m;$('status').className='status '+type};
+function getCtx(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();return audioCtx}
+function fmt(t){if(!Number.isFinite(t))return '0:00';let m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#091321';ctx.fillRect(0,0,canvas.width,canvas.height);if(selected<0||!tracks[selected]){ctx.fillStyle='#9aabc2';ctx.font='18px system-ui';ctx.fillText('A forma de onda aparecerá aqui',24,78);return}const b=tracks[selected].buffer,ch=b.getChannelData(0),step=Math.max(1,Math.floor(ch.length/canvas.width));ctx.strokeStyle='#72e0c0';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<canvas.width;x++){let max=0;for(let j=0;j<step;j++){let v=Math.abs(ch[x*step+j]||0);if(v>max)max=v}let y=max*58;ctx.moveTo(x,75-y);ctx.lineTo(x,75+y)}ctx.stroke()}
+function renderList(){tracksEl.innerHTML='';if(!tracks.length){tracksEl.innerHTML='<p class="muted">Importe um ou mais arquivos para começar.</p>';return}tracks.forEach((t,i)=>{let row=document.createElement('div');row.className='track'+(i===selected?' active':'');let name=document.createElement('span');name.className='trackname';name.textContent=t.name;let tag=document.createElement('span');tag.className='tag';tag.textContent=fmt(t.buffer.duration);let sel=document.createElement('button');sel.textContent='Selecionar';sel.onclick=()=>select(i);row.append(name,tag,sel);tracksEl.append(row)})}
+function select(i){selected=i;let t=tracks[i];if(!t)return;$('start').value=t.start??0;$('end').value=t.end??t.buffer.duration;$('fadein').value=t.fadein??0;$('fadeout').value=t.fadeout??0;$('volume').value=t.volume??100;$('voltxt').textContent=$('volume').value+'%';$('play').disabled=false;$('stop').disabled=false;$('remove').disabled=false;$('export').disabled=false;$('preview').disabled=false;$('join').disabled=tracks.length<2;$('duration').textContent=t.name+' · '+fmt(t.buffer.duration)+' · '+t.buffer.numberOfChannels+' canal(is)';draw();renderList()}
+files.addEventListener('change',async e=>{let chosen=[...e.target.files];if(!chosen.length)return;for(const f of chosen){try{say('Importando '+f.name+'…');let ab=await f.arrayBuffer();let b=await getCtx().decodeAudioData(ab);tracks.push({name:f.name,buffer:b,start:0,end:b.duration,fadein:0,fadeout:0,volume:100});select(tracks.length-1);say('Importado: '+f.name+' ('+fmt(b.duration)+').','good')}catch(err){say('Não foi possível abrir '+f.name+'. O formato ou codec pode não ser compatível com este navegador. Detalhe: '+err.message,'bad')}}files.value='';renderList()});
+function settings(){let t=tracks[selected];if(!t)return null;let start=Math.max(0,Math.min(t.buffer.duration,Number($('start').value)||0)),end=Math.max(0,Math.min(t.buffer.duration,Number($('end').value)||0));if(end<=start)throw Error('O final precisa ser maior que o início.');return {start,end,fadein:Math.max(0,Number($('fadein').value)||0),fadeout:Math.max(0,Number($('fadeout').value)||0),volume:Number($('volume').value)/100}}
+['start','end','fadein','fadeout','volume'].forEach(id=>$(id).addEventListener('input',()=>{if(selected<0)return;let t=tracks[selected];t.start=Number($('start').value)||0;t.end=Number($('end').value)||t.buffer.duration;t.fadein=Number($('fadein').value)||0;t.fadeout=Number($('fadeout').value)||0;t.volume=Number($('volume').value)||0;$('voltxt').textContent=$('volume').value+'%'}));
+function processBuffer(t,opts){let sr=t.buffer.sampleRate,from=Math.floor(opts.start*sr),to=Math.floor(opts.end*sr),len=Math.max(1,to-from),channels=t.buffer.numberOfChannels;let arrays=[];for(let c=0;c<channels;c++){let src=t.buffer.getChannelData(c),out=new Float32Array(len);out.set(src.subarray(from,to));arrays.push(out)}
+let fi=Math.min(len,Math.floor(opts.fadein*sr)),fo=Math.min(len,Math.floor(opts.fadeout*sr));for(let c=0;c<channels;c++){let a=arrays[c];for(let i=0;i<len;i++){let g=opts.volume;if(fi>0&&i<fi)g*=i/fi;if(fo>0&&i>len-fo)g*=(len-i)/fo;a[i]*=g}}
+if($('reverse').checked)arrays=arrays.map(a=>{let b=new Float32Array(a.length);for(let i=0;i<a.length;i++)b[i]=a[a.length-1-i];return b});
+if($('bass').checked){for(let c=0;c<channels;c++){let a=arrays[c],prev=0;for(let i=0;i<a.length;i++){let low=prev*.94+a[i]*.06;prev=low;a[i]=Math.max(-1,Math.min(1,a[i]+low*.45))}}}
+if($('distort').checked)for(let a of arrays)for(let i=0;i<a.length;i++)a[i]=Math.tanh(a[i]*3);
+if($('echo').checked||$('reverb').checked){let delay=Math.floor(sr*($('echo').checked?.28:.075)),feedback=$('echo').checked?.38:.18;for(let a of arrays){let original=new Float32Array(a);for(let i=delay;i<a.length;i++)a[i]=Math.max(-1,Math.min(1,a[i]+original[i-delay]*feedback));if($('reverb').checked){let d2=Math.floor(sr*.13);for(let i=d2;i<a.length;i++)a[i]=Math.max(-1,Math.min(1,a[i]+original[i-d2]*.12))}}}
+if($('normalize').checked){let peak=0;for(let a of arrays)for(let v of a)peak=Math.max(peak,Math.abs(v));if(peak>0){let g=.98/peak;for(let a of arrays)for(let i=0;i<a.length;i++)a[i]*=g}}
+return {arrays,sampleRate:sr,channels,duration:len/sr}}
+function resample(arr,fromRate,toRate){if(fromRate===toRate)return arr;let n=Math.max(1,Math.floor(arr.length*toRate/fromRate)),out=new Float32Array(n),ratio=fromRate/toRate;for(let i=0;i<n;i++){let pos=i*ratio,left=Math.floor(pos),frac=pos-left,right=Math.min(arr.length-1,left+1);out[i]=(arr[left]||0)*(1-frac)+(arr[right]||0)*frac}return out}
+function wavBlob(arrays,sourceRate){const rate=36000,channels=arrays.length,res=arrays.map(a=>resample(a,sourceRate,rate)),length=res[0].length,dataBytes=length*channels*2,buf=new ArrayBuffer(44+dataBytes),v=new DataView(buf);function str(o,s){for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}str(0,'RIFF');v.setUint32(4,36+dataBytes,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,dataBytes,true);let off=44;for(let i=0;i<length;i++)for(let c=0;c<channels;c++){let s=Math.max(-1,Math.min(1,res[c][i]));v.setInt16(off,s<0?s*32768:s*32767,true);off+=2}return new Blob([buf],{type:'audio/wav'})}
+function download(blob,name){let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name.replace(/\.[^.]+$/,'')+'_edited_36000Hz.wav';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function stop(){if(player){try{player.pause()}catch(e){}player=null}if(playUrl){URL.revokeObjectURL(playUrl);playUrl=null}$('play').textContent='▶ Reproduzir'}
+$('play').onclick=()=>{if(selected<0)return;stop();let t=tracks[selected];try{let o=settings(),p=processBuffer(t,o),blob=wavBlob(p.arrays,p.sampleRate);playUrl=URL.createObjectURL(blob);player=new Audio(playUrl);player.onended=stop;player.play();$('play').textContent='▶ Tocando…'}catch(e){say(e.message,'bad')}};
+$('preview').onclick=$('play').onclick;$('stop').onclick=stop;
+$('remove').onclick=()=>{if(selected<0)return;stop();tracks.splice(selected,1);selected=tracks.length?Math.min(selected,tracks.length-1):-1;renderList();if(selected>=0)select(selected);else{$('play').disabled=$('stop').disabled=$('remove').disabled=$('export').disabled=$('preview').disabled=$('join').disabled=true;draw();$('duration').textContent='Nenhum áudio selecionado'}};
+$('export').onclick=()=>{try{let t=tracks[selected],p=processBuffer(t,settings());download(wavBlob(p.arrays,p.sampleRate),t.name);say('WAV exportado: PCM 16 bits · 36.000 Hz.','good')}catch(e){say(e.message,'bad')}};
+$('join').onclick=()=>{try{let chunks=[],channels=1,total=0;for(let i=0;i<tracks.length;i++){let t=tracks[i],o=i===selected?settings():{start:t.start??0,end:t.end??t.buffer.duration,fadein:t.fadein??0,fadeout:t.fadeout??0,volume:(t.volume??100)/100};let p=processBuffer(t,o);channels=Math.max(channels,p.channels);chunks.push(p);total+=p.arrays[0].length}let joined=Array.from({length:channels},()=>new Float32Array(total));let off=0;for(let p of chunks){let n=p.arrays[0].length;for(let c=0;c<channels;c++){let src=p.arrays[Math.min(c,p.arrays.length-1)];joined[c].set(src,off)}off+=n}download(wavBlob(joined,chunks[0].sampleRate),'audio_junto');say('Todas as faixas foram unidas em sequência e exportadas em WAV PCM 16-bit / 36 kHz.','good')}catch(e){say('Erro ao juntar: '+e.message,'bad')}};
+$('theme').onchange=e=>{document.body.className=e.target.value==='ps2'?'':e.target.value};
+draw();
+})();
+</script></body></html>
