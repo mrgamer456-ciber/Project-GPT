@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>VIV Tool — Project-GPT</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#142137;--line:#2b3b55;--text:#edf4ff;--muted:#a6b6ce;--accent:#72e0c0;--blue:#8dbbff;--danger:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#203b5a 0,transparent 36%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.back{color:var(--blue);text-decoration:none}.eyebrow{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(30px,6vw,44px);margin:5px 0 2px}.sub{color:var(--muted);margin:0 0 18px}
+.panel{background:linear-gradient(160deg,#192a43,#111c2e);border:1px solid var(--line);border-radius:16px;padding:15px;margin:14px 0}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn{border:1px solid #466080;background:#1b304b;color:var(--text);border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer}.btn.primary{background:#1c5b54;border-color:#3b9b89}.btn:disabled{opacity:.4;cursor:not-allowed}.status{color:var(--muted);font-size:13px;margin-left:auto}.meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}.crumb{color:var(--accent);font-weight:700;margin:0 0 10px;overflow-wrap:anywhere}.list{border:1px solid var(--line);border-radius:12px;overflow:hidden}.file{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 12px;border-bottom:1px solid #26364d;cursor:pointer}.file:last-child{border-bottom:0}.file:hover{background:#1b2d45}.file.selected{background:#1b443f;outline:1px solid #4aa996;outline-offset:-1px}.fname{overflow-wrap:anywhere}.fsize{font-size:12px;color:var(--muted);white-space:nowrap}.empty{padding:25px;text-align:center;color:var(--muted)}.note{font-size:13px;color:var(--muted)}.warning{color:var(--danger)}input{display:none}footer{color:#8496b1;font-size:12px;margin-top:22px}
+</style>
+</head>
+<body><main>
+<div class="top"><a class="back" href="../../index.html">← Laboratório</a><span class="eyebrow">LAB 006 · EA BIG ARCHIVE</span></div>
+<h1>VIV Tool</h1>
+<p class="sub">Abra arquivos BIGF/VIV, escolha um item para substituir e baixe o pacote reconstruído.</p>
+<section class="panel">
+ <div class="toolbar">
+  <button class="btn primary" id="openBtn">Open VIV / BIG</button>
+  <button class="btn" id="importBtn" disabled>Import selected file</button>
+  <button class="btn" id="downloadBtn" disabled>Download rebuilt archive</button>
+  <span class="status" id="status">Nenhum pacote aberto.</span>
+ </div>
+ <input id="archiveInput" type="file" accept=".viv,.big,.abg,.ama,.dua,.fra,.gea,.poa,.spa,.swa,.uka,*/*">
+ <input id="replacementInput" type="file">
+ <div class="meta"><span id="archiveName">Arquivo: —</span><span id="fileCount">Itens: 0</span><span id="archiveSize">Tamanho: —</span></div>
+</section>
+<section class="panel">
+ <div class="crumb" id="crumb">📁 Conteúdo do pacote</div>
+ <div class="list" id="fileList"><div class="empty">Abra um arquivo .VIV ou .BIG para listar o conteúdo.</div></div>
+ <p class="note" id="selectedInfo">Selecione um arquivo da lista para habilitar a importação.</p>
+</section>
+<section class="panel note">
+ <strong>Como usar:</strong> abra o pacote, toque no arquivo que deseja substituir, escolha a versão modificada em Import e depois use Download. O nome interno original é preservado. O processamento acontece localmente no navegador.
+ <p class="warning">A ferramenta foi implementada para o formato BIGF identificado no FONTS.VIV. Outros formatos VIV com estrutura diferente podem não abrir.</p>
+</section>
+<footer>Project-GPT · VIV Tool · compatibilidade BIGF</footer>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ let entries=[],archiveName='',selected=-1,originalSize=0;
+ const decoder=new TextDecoder('windows-1252');
+ const encName=s=>{const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>255)throw Error('O nome contém caracteres que não cabem no padrão do arquivo.');out[i]=c;}return out;};
+ const u32=(v)=>v>>>0;
+ const read32=(v,p)=>v.getUint32(p,false);
+ const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+ function setStatus(s){$('status').textContent=s;}
+ function render(){
+  $('fileCount').textContent='Itens: '+entries.length;
+  $('fileList').innerHTML='';
+  if(!entries.length){$('fileList').innerHTML='<div class="empty">O pacote não contém arquivos.</div>';return;}
+  entries.forEach((e,i)=>{
+   const row=document.createElement('div');row.className='file'+(selected===i?' selected':'');
+   const ico=document.createElement('span');ico.textContent='📄';
+   const name=document.createElement('span');name.className='fname';name.textContent=e.name;
+   const size=document.createElement('span');size.className='fsize';size.textContent=fmt(e.data.length);
+   row.append(ico,name,size);row.addEventListener('click',()=>{selected=i;render();});
+   $('fileList').append(row);
+  });
+  if(selected>=0){$('selectedInfo').textContent='Selecionado: '+entries[selected].name+' · '+fmt(entries[selected].data.length);$('importBtn').disabled=false;}
+  else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação.';$('importBtn').disabled=true;}
+  $('downloadBtn').disabled=entries.length===0;
+ }
+ function parse(buffer){
+  const b=new Uint8Array(buffer),v=new DataView(buffer);
+  if(b.length<16)throw Error('Arquivo pequeno demais para ter um cabeçalho BIGF.');
+  const magic=decoder.decode(b.slice(0,4));
+  if(magic!=='BIGF')throw Error('Assinatura não suportada: '+JSON.stringify(magic)+'. Esta versão aceita BIGF.');
+  const declared=read32(v,4),count=read32(v,8),first=read32(v,12);
+  if(count>100000)throw Error('Quantidade de arquivos inválida.');
+  if(first<16||first>b.length)throw Error('Offset inicial da tabela inválido.');
+  if(declared!==0&&declared>b.length)throw Error('O tamanho declarado no cabeçalho ultrapassa o arquivo.');
+  let p=16;const result=[];
+  for(let i=0;i<count;i++){
+   if(p+8>first)throw Error('Tabela de arquivos truncada.');
+   const offset=read32(v,p),size=read32(v,p+4);p+=8;
+   const endName=b.indexOf(0,p);
+   if(endName<0||endName>=first)throw Error('Nome de arquivo inválido na entrada '+(i+1)+'.');
+   const name=decoder.decode(b.slice(p,endName));p=endName+1;
+   if(offset<first||offset>b.length||size>b.length-offset)throw Error('Offset/tamanho inválido para '+name+'.');
+   result.push({name,data:b.slice(offset,offset+size)});
+  }
+  if(p>first)throw Error('A tabela de nomes ultrapassa o primeiro arquivo.');
+  return result;
+ }
+ function build(){
+  const names=entries.map(e=>encName(e.name));
+  let first=16;for(const n of names)first+=8+n.length+1;
+  let total=first;for(const e of entries){total+=e.data.length;if(total>0xffffffff)throw Error('Pacote maior que o limite de 4 GB do BIGF.');}
+  const out=new Uint8Array(total),v=new DataView(out.buffer);
+  out.set([66,73,71,70],0);v.setUint32(4,total,false);v.setUint32(8,entries.length,false);v.setUint32(12,first,false);
+  let p=16,offset=first;
+  entries.forEach((e,i)=>{v.setUint32(p,offset,false);v.setUint32(p+4,e.data.length,false);p+=8;out.set(names[i],p);p+=names[i].length;out[p++]=0;offset+=e.data.length;});
+  p=first;for(const e of entries){out.set(e.data,p);p+=e.data.length;}
+  return out;
+ }
+ $('openBtn').addEventListener('click',()=>$('archiveInput').click());
+ $('archiveInput').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  try{setStatus('Lendo pacote…');const parsed=parse(await f.arrayBuffer());entries=parsed;archiveName=f.name;originalSize=f.size;selected=-1;
+   $('archiveName').textContent='Arquivo: '+archiveName;$('archiveSize').textContent='Tamanho: '+fmt(originalSize);$('crumb').textContent='📁 '+archiveName;render();setStatus('Pacote aberto com sucesso.');
+  }catch(err){entries=[];selected=-1;render();setStatus('Erro: '+err.message);$('archiveName').textContent='Arquivo: —';$('archiveSize').textContent='Tamanho: —';}
+  ev.target.value='';
+ });
+ $('importBtn').addEventListener('click',()=>{if(selected>=0)$('replacementInput').click();});
+ $('replacementInput').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];if(!f||selected<0)return;
+  try{const data=new Uint8Array(await f.arrayBuffer());entries[selected].data=data;render();setStatus('Arquivo substituído: '+entries[selected].name+'. Baixe o pacote para salvar.');}
+  catch(err){setStatus('Falha ao importar: '+err.message);}
+  ev.target.value='';
+ });
+ $('downloadBtn').addEventListener('click',()=>{
+  try{const bytes=build(),blob=new Blob([bytes],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   const base=archiveName.replace(/\.(viv|big)$/i,'');a.href=url;a.download=(base||'archive')+'_edited.'+(archiveName.match(/\.([^.]+)$/)?.[1]||'viv').toLowerCase();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);setStatus('Pacote reconstruído e download iniciado.');
+  }catch(err){setStatus('Erro ao reconstruir: '+err.message);}
+ });
+})();
+</script></body></html>
