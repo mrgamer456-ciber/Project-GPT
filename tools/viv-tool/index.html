@@ -15,7 +15,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
 <body><main>
 <div class="top"><a class="back" href="../../index.html">← Laboratório</a><span class="eyebrow">LAB 006 · EA BIG ARCHIVE</span></div>
 <h1>VIV Tool</h1>
-<p class="sub">Abra arquivos BIGF/VIV, escolha um item para substituir e baixe o pacote reconstruído.</p>
+<p class="sub">Abra arquivos BIG*/VIV compatíveis, escolha um item para substituir e baixe o pacote reconstruído.</p>
 <section class="panel">
  <div class="toolbar">
   <button class="btn primary" id="openBtn">Open VIV / BIG</button>
@@ -34,14 +34,14 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
 </section>
 <section class="panel note">
  <strong>Como usar:</strong> abra o pacote, toque no arquivo que deseja substituir, escolha a versão modificada em Import e depois use Download. O nome interno original é preservado. O processamento acontece localmente no navegador.
- <p class="warning">A ferramenta foi implementada para o formato BIGF identificado no FONTS.VIV. Outros formatos VIV com estrutura diferente podem não abrir.</p>
+ <p class="warning">A ferramenta aceita a família de cabeçalhos BIG (como BIGF e BIG4). Arquivos VIV com estrutura diferente ainda podem não abrir.</p>
 </section>
-<footer>Project-GPT · VIV Tool · compatibilidade BIGF</footer>
+<footer>Project-GPT · VIV Tool · compatibilidade BIG*</footer>
 </main>
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let entries=[],archiveName='',selected=-1,originalSize=0,currentFolder='';
+ let entries=[],archiveName='',archiveMagic='BIGF',selected=-1,originalSize=0,currentFolder='';
  const decoder=new TextDecoder('windows-1252');
  const encName=s=>{const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>255)throw Error('O nome contém caracteres que não cabem no padrão do arquivo.');out[i]=c;}return out;};
  const u32=(v)=>v>>>0;
@@ -87,7 +87,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
   const b=new Uint8Array(buffer),v=new DataView(buffer);
   if(b.length<16)throw Error('Arquivo pequeno demais para ter um cabeçalho BIGF.');
   const magic=decoder.decode(b.slice(0,4));
-  if(magic!=='BIGF')throw Error('Assinatura não suportada: '+JSON.stringify(magic)+'. Esta versão aceita BIGF.');
+  if(!magic.startsWith('BIG'))throw Error('Assinatura não suportada: '+JSON.stringify(magic)+'. O formato desta versão precisa começar com BIG (por exemplo BIGF ou BIG4).');
   const declared=read32(v,4),count=read32(v,8),first=read32(v,12);
   if(count>100000)throw Error('Quantidade de arquivos inválida.');
   if(first<16||first>b.length)throw Error('Offset inicial da tabela inválido.');
@@ -103,6 +103,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
    result.push({name,data:b.slice(offset,offset+size)});
   }
   if(p>first)throw Error('A tabela de nomes ultrapassa o primeiro arquivo.');
+  archiveMagic=magic;
   return result;
  }
  function build(){
@@ -110,7 +111,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
   let first=16;for(const n of names)first+=8+n.length+1;
   let total=first;for(const e of entries){total+=e.data.length;if(total>0xffffffff)throw Error('Pacote maior que o limite de 4 GB do BIGF.');}
   const out=new Uint8Array(total),v=new DataView(out.buffer);
-  out.set([66,73,71,70],0);v.setUint32(4,total,false);v.setUint32(8,entries.length,false);v.setUint32(12,first,false);
+  out.set(encName(archiveMagic),0);v.setUint32(4,total,false);v.setUint32(8,entries.length,false);v.setUint32(12,first,false);
   let p=16,offset=first;
   entries.forEach((e,i)=>{v.setUint32(p,offset,false);v.setUint32(p+4,e.data.length,false);p+=8;out.set(names[i],p);p+=names[i].length;out[p++]=0;offset+=e.data.length;});
   p=first;for(const e of entries){out.set(e.data,p);p+=e.data.length;}
