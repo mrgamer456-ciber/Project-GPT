@@ -1,10 +1,11 @@
-name: Publish Def Jam MUS converter site
+name: Publish Project-GPT site
 on:
   workflow_dispatch:
   push:
     paths:
       - ".github/workflows/deploy-defjam-site.yml"
-      - "tools/defjam-mus-converter/**"
+      - "index.html"
+      - "tools/**"
   workflow_run:
     workflows: ["Build Def Jam MUS converter decoder"]
     types: [completed]
@@ -29,12 +30,10 @@ jobs:
           ref: ${{ github.event.workflow_run.head_branch || github.ref }}
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload site files
+      - name: Upload complete site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: tools/defjam-mus-converter
+          path: .
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-# Deployment retry after GitHub Pages configuration.
