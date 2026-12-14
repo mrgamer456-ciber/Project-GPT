@@ -38,9 +38,36 @@ body[data-skin=aero] .file.selected{background:#9de5d499;outline-color:#2a9a82}
 body[data-skin=aero] input[type=file]{background:#ffffffa8;color:#123451;border-color:#83b4d3}
 @media(max-width:560px){.themebar{gap:6px}.theme-label{width:100%}.theme-btn{flex:1;padding:8px 7px}}
 
+
+/* Animated nostalgic theme layers */
+#ambient-scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+main{position:relative;z-index:1}
+body[data-skin=ps2]{background:radial-gradient(ellipse at 50% -10%,#263d91 0,transparent 48%),linear-gradient(145deg,#02030a,#090d24 58%,#02030a)!important}
+body[data-skin=xbox{background:radial-gradient(ellipse at 80% 0%,#294b1d 0,transparent 42%),linear-gradient(145deg,#020602,#0b1908 60%,#020602)!important}
+body[data-skin=aero]{background:linear-gradient(180deg,#80d5f5 0%,#2c9bd0 42%,#07558e 100%)!important}
+.ambient-item{position:absolute;display:block;pointer-events:none}
+.ps2-rect{border:1px solid rgba(137,169,255,.35);background:linear-gradient(135deg,rgba(116,148,255,.13),rgba(27,44,112,.02));box-shadow:0 0 18px rgba(93,125,255,.12);animation:ps2-drift var(--dur) ease-in-out infinite alternate;transform:rotate(var(--rot))}
+@keyframes ps2-drift{from{translate:0 18px;opacity:.12}to{translate:35px -45px;opacity:.65}}
+.xbox-bubble{border:1px solid rgba(194,255,179,.55);border-radius:50%;background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.3),rgba(116,210,77,.06) 55%,rgba(5,30,3,.08));box-shadow:inset -5px -8px 18px rgba(100,220,60,.13),0 0 20px rgba(125,235,74,.08);animation:bubble-rise var(--dur) linear infinite}
+@keyframes bubble-rise{from{translate:0 25vh;opacity:0}12%{opacity:.6}88%{opacity:.45}to{translate:var(--drift) -120vh;opacity:0}}
+body[data-skin=aero] #ambient-scene:before{content:"";position:absolute;inset:-30%;background:repeating-radial-gradient(ellipse at 50% 60%,transparent 0 35px,rgba(255,255,255,.10) 38px,transparent 44px 85px);animation:water-flow 18s linear infinite;opacity:.7}
+@keyframes water-flow{to{transform:translate3d(7%, -4%,0) rotate(8deg)}}
+.aero-fish{width:42px;height:18px;border-radius:55% 45% 45% 55%;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,214,139,.75));filter:drop-shadow(0 2px 4px #07558e55);animation:fish-swim var(--dur) linear infinite}
+.aero-fish:before{content:"";position:absolute;right:-12px;top:3px;border-left:14px solid rgba(255,224,157,.82);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.aero-fish:after{content:"";position:absolute;right:8px;top:5px;width:4px;height:4px;border-radius:50%;background:#174a67}
+@keyframes fish-swim{from{translate:-15vw 0;transform:scaleX(1)}49%{transform:scaleX(1)}50%{transform:scaleX(-1)}to{translate:115vw 0;transform:scaleX(-1)}}
+.themebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 18px;padding:10px 12px;border:1px solid var(--line,#46536d);border-radius:12px;background:rgba(10,18,35,.45);position:relative;z-index:2}
+.theme-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin-right:4px}
+.theme-btn{border:1px solid currentColor;border-radius:9px;padding:8px 14px;background:rgba(100,120,160,.12);color:inherit;font:700 13px system-ui;cursor:pointer}
+.theme-btn[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px;background:rgba(130,160,255,.2)}
+body[data-skin=ps2]{color:#eaf0ff}
+body[data-skin=xbox]{color:#eaffdf}
+body[data-skin=aero]{color:#123b59}
+body[data-skin=aero] main{background:rgba(235,249,255,.76);border:1px solid rgba(255,255,255,.8);box-shadow:0 18px 55px rgba(0,42,75,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:18px}
+@media(prefers-reduced-motion:reduce){.ps2-rect,.xbox-bubble,.aero-fish,body[data-skin=aero] #ambient-scene:before{animation:none!important}}
 </style>
 </head>
-<body data-skin="ps2"><main>
+<body data-skin="ps2"><div id="ambient-scene" aria-hidden="true"></div><main>
 <div class="top"><a class="back" href="../../index.html">← Laboratório</a><span class="eyebrow">LAB 006 · EA BIG ARCHIVE</span></div>
 <h1>VIV Tool</h1>
 <p class="sub">Abra arquivos BIG*/VIV compatíveis, escolha um item para substituir e baixe o pacote reconstruído.</p>
@@ -184,4 +211,35 @@ body[data-skin=aero] input[type=file]{background:#ffffffa8;color:#123451;border-
   }catch(err){setStatus('Erro ao reconstruir: '+err.message);}
  });
 })();
-</script></body></html>
+</script>
+
+<script>
+(()=> {
+ const root=document.body,scene=document.getElementById('ambient-scene');
+ const buttons=[...document.querySelectorAll('[data-theme]')];
+ function ambient(theme){
+  scene.replaceChildren();
+  const count=theme==='ps2'?24:theme==='xbox'?18:7;
+  for(let i=0;i<count;i++){
+   const el=document.createElement('i');el.className='ambient-item '+(theme==='ps2'?'ps2-rect':theme==='xbox'?'xbox-bubble':'aero-fish');
+   const left=Math.random()*100,top=Math.random()*100,dur=(theme==='ps2'?9:theme==='xbox'?12:18)+Math.random()*16;
+   el.style.left=left+'%';el.style.top=top+'%';el.style.setProperty('--dur',dur+'s');
+   if(theme==='ps2'){el.style.width=(55+Math.random()*155)+'px';el.style.height=(12+Math.random()*34)+'px';el.style.setProperty('--rot',(-28+Math.random()*56)+'deg');el.style.animationDelay=(-Math.random()*dur)+'s';}
+   else if(theme==='xbox'){const size=14+Math.random()*72;el.style.width=size+'px';el.style.height=size+'px';el.style.setProperty('--drift',(-55+Math.random()*110)+'px');el.style.animationDelay=(-Math.random()*dur)+'s';}
+   else{el.style.top=(18+Math.random()*72)+'%';el.style.animationDelay=(-Math.random()*dur)+'s';el.style.opacity='.72';}
+   scene.append(el);
+  }
+ }
+ function setTheme(theme,save=true){
+  if(!['ps2','xbox','aero'].includes(theme))theme='ps2';
+  root.dataset.skin=theme;
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===theme)));
+  ambient(theme);
+  if(save)try{localStorage.setItem('project-gpt-theme',theme)}catch(_){}
+ }
+ buttons.forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.theme)));
+ let saved='ps2';try{saved=localStorage.getItem('project-gpt-theme')||saved}catch(_){}
+ setTheme(saved,false);
+})();
+</script>
+</body></html>
