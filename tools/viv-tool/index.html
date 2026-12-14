@@ -10,12 +10,41 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#203b5a 0,transparent 36%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.back{color:var(--blue);text-decoration:none}.eyebrow{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(30px,6vw,44px);margin:5px 0 2px}.sub{color:var(--muted);margin:0 0 18px}
 .panel{background:linear-gradient(160deg,#192a43,#111c2e);border:1px solid var(--line);border-radius:16px;padding:15px;margin:14px 0}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn{border:1px solid #466080;background:#1b304b;color:var(--text);border-radius:10px;padding:10px 15px;font-weight:700;cursor:pointer}.btn.primary{background:#1c5b54;border-color:#3b9b89}.btn:disabled{opacity:.4;cursor:not-allowed}.status{color:var(--muted);font-size:13px;margin-left:auto}.meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}.crumb{color:var(--accent);font-weight:700;margin:0 0 10px;overflow-wrap:anywhere}.list{border:1px solid var(--line);border-radius:12px;overflow:hidden}.file{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 12px;border-bottom:1px solid #26364d;cursor:pointer}.file:last-child{border-bottom:0}.file:hover{background:#1b2d45}.file.selected{background:#1b443f;outline:1px solid #4aa996;outline-offset:-1px}.fname{overflow-wrap:anywhere}.fsize{font-size:12px;color:var(--muted);white-space:nowrap}.empty{padding:25px;text-align:center;color:var(--muted)}.note{font-size:13px;color:var(--muted)}.warning{color:var(--danger)}input[type=file]{display:block;width:100%;margin:10px 0;padding:10px;background:#0d1929;border:1px solid #466080;border-radius:10px;color:var(--text)}#replacementInput{display:none}footer{color:#8496b1;font-size:12px;margin-top:22px}
+
+/* Temas inspirados no DVD Case Studio: PS2, Xbox e Windows Aero */
+body{transition:background .25s,color .25s}
+.themebar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:12px 0 16px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.theme-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:3px}
+.theme-btn{border:1px solid var(--line);border-radius:9px;padding:7px 13px;background:transparent;color:var(--text);font:700 13px system-ui;cursor:pointer}
+.theme-btn[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+body[data-skin=ps2]{--bg:#03040b;--panel:rgba(7,13,39,.88);--line:#344a91;--text:#e5edff;--muted:#a6b9e8;--accent:#83a8ff;--blue:#a9c6ff;--danger:#ff9dba;background:radial-gradient(ellipse at 50% -15%,#334caa 0,transparent 45%),radial-gradient(ellipse at 90% 70%,#161c57 0,transparent 48%),linear-gradient(145deg,#02030a,#090d24 55%,#03040b);font-family:"Segoe UI",Arial,sans-serif}
+body[data-skin=ps2] .panel{background:linear-gradient(145deg,rgba(20,31,82,.92),rgba(5,9,29,.94));border-color:#4058a5;box-shadow:0 0 22px rgba(80,115,255,.13),inset 0 1px 0 rgba(170,195,255,.12)}
+body[data-skin=ps2] .btn{background:linear-gradient(#283d87,#111e55);border-color:#607ed0;color:#edf3ff;border-radius:5px}
+body[data-skin=ps2] .btn.primary{background:linear-gradient(#9cbcff,#547be0);color:#08143b;border-color:#c2d4ff}
+body[data-skin=ps2] .file:hover{background:rgba(74,103,190,.25)}
+body[data-skin=ps2] .file.selected{background:rgba(65,105,220,.3);outline-color:#9bb8ff}
+body[data-skin=xbox]{--bg:#030803;--panel:rgba(8,20,8,.94);--line:#416b32;--text:#e4ffda;--muted:#a6c99a;--accent:#8fe34e;--blue:#b9ff8d;--danger:#ffaaa0;background:radial-gradient(ellipse at 80% 0%,#24451b 0,transparent 40%),linear-gradient(145deg,#020502,#0b1609 60%,#030603);font-family:Verdana,"Trebuchet MS",sans-serif}
+body[data-skin=xbox] .panel{background:linear-gradient(145deg,rgba(17,38,13,.96),rgba(5,12,5,.96));border-radius:3px;border-left:3px solid #73c846;box-shadow:0 8px 22px #0008}
+body[data-skin=xbox] .btn{background:linear-gradient(#293d22,#111d0d);border-color:#547b42;color:#e5ffdc;border-radius:2px}
+body[data-skin=xbox] .btn.primary{background:linear-gradient(90deg,#4d9d2c,#9be84f);border-color:#c5ff9e;color:#102607}
+body[data-skin=xbox] .file:hover{background:rgba(100,180,60,.14)}
+body[data-skin=xbox] .file.selected{background:rgba(85,170,45,.22);outline-color:#9be84f}
+body[data-skin=aero]{--bg:#267eb5;--panel:rgba(240,249,255,.78);--line:rgba(255,255,255,.9);--text:#123451;--muted:#41657e;--accent:#087dc0;--blue:#075d9b;--danger:#a72d2d;background:radial-gradient(ellipse 60% 35% at 15% 0%,#ffffffb8,transparent),radial-gradient(ellipse 55% 40% at 90% 5%,#b7edffb8,transparent),linear-gradient(160deg,#0c4d86,#2c9bd0 55%,#a7e8fa);font-family:"Trebuchet MS","Segoe UI",sans-serif}
+body[data-skin=aero] .panel{background:linear-gradient(145deg,rgba(255,255,255,.66),rgba(220,241,255,.42));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ffffffd9;border-radius:10px;box-shadow:0 10px 28px rgba(0,35,75,.25),inset 0 1px 0 #fff}
+body[data-skin=aero] .btn{background:linear-gradient(#fff,#d7edfa 50%,#a8d3ee 51%,#eaf8ff);border-color:#7aaacb;color:#123c5b;border-radius:5px;box-shadow:inset 0 1px #fff,0 2px 4px #174b7033}
+body[data-skin=aero] .btn.primary{background:linear-gradient(#d9f8ff,#75c8ee 50%,#3b9fd5 51%,#a3e3fa);border-color:#318fc3;color:#07395b}
+body[data-skin=aero] .file:hover{background:#c7eaff99}
+body[data-skin=aero] .file.selected{background:#9de5d499;outline-color:#2a9a82}
+body[data-skin=aero] input[type=file]{background:#ffffffa8;color:#123451;border-color:#83b4d3}
+@media(max-width:560px){.themebar{gap:6px}.theme-label{width:100%}.theme-btn{flex:1;padding:8px 7px}}
+
 </style>
 </head>
-<body><main>
+<body data-skin="ps2"><main>
 <div class="top"><a class="back" href="../../index.html">← Laboratório</a><span class="eyebrow">LAB 006 · EA BIG ARCHIVE</span></div>
 <h1>VIV Tool</h1>
 <p class="sub">Abra arquivos BIG*/VIV compatíveis, escolha um item para substituir e baixe o pacote reconstruído.</p>
+<div class="themebar" role="group" aria-label="Tema da interface"><span class="theme-label">Visual da interface</span><button class="theme-btn" type="button" data-theme="ps2" aria-pressed="true">🎮 PS2</button><button class="theme-btn" type="button" data-theme="xbox" aria-pressed="false">🟩 Xbox</button><button class="theme-btn" type="button" data-theme="aero" aria-pressed="false">🪟 Aero</button></div>
 <section class="panel">
  <div class="toolbar">
   <label class="btn primary" for="archiveInput" style="display:inline-block">Choose VIV / BIG file</label>
@@ -42,6 +71,8 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
+ document.querySelectorAll("[data-theme]").forEach(btn=>btn.addEventListener("click",()=>{const theme=btn.dataset.theme;document.body.dataset.skin=theme;document.querySelectorAll("[data-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));try{localStorage.setItem("viv-tool-theme",theme);}catch(_){}}));
+ try{const saved=localStorage.getItem("viv-tool-theme");if(["ps2","xbox","aero"].includes(saved)){document.body.dataset.skin=saved;document.querySelectorAll("[data-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.theme===saved)));}}catch(_){}
  let entries=[],archiveName='',archiveMagic='BIGF',selected=-1,originalSize=0,currentFolder='',sizeLittleEndian=false,dataAlignment=1,alignmentRemainder=0;
  const decoder=new TextDecoder('windows-1252');
  const encName=s=>{const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>255)throw Error('O nome contém caracteres que não cabem no padrão do arquivo.');out[i]=c;}return out;};
