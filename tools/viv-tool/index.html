@@ -88,10 +88,11 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
   if(b.length<16)throw Error('Arquivo pequeno demais para ter um cabeçalho BIGF.');
   const magic=decoder.decode(b.slice(0,4));
   if(!magic.startsWith('BIG'))throw Error('Assinatura não suportada: '+JSON.stringify(magic)+'. O formato desta versão precisa começar com BIG (por exemplo BIGF ou BIG4).');
-  const declared=read32(v,4),count=read32(v,8),first=read32(v,12);
+  // O VivTool original ignora o campo de tamanho total: alguns BIGF, como FONTS.VIV,
+  // trazem um valor incompatível nesse campo. Quantidade e offsets continuam em BigEndian.
+  const count=read32(v,8),first=read32(v,12);
   if(count>100000)throw Error('Quantidade de arquivos inválida.');
   if(first<16||first>b.length)throw Error('Offset inicial da tabela inválido.');
-  if(declared!==0&&declared>b.length)throw Error('O tamanho declarado no cabeçalho ultrapassa o arquivo.');
   let p=16;const result=[];
   for(let i=0;i<count;i++){
    if(p+8>first)throw Error('Tabela de arquivos truncada.');
