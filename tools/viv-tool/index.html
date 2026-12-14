@@ -20,7 +20,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
  <div class="toolbar">
   <button class="btn primary" id="openBtn">Open VIV / BIG</button>
   <button class="btn" id="importBtn" disabled>Import selected file</button>
-  <button class="btn" id="downloadBtn" disabled>Download rebuilt archive</button>
+  <button class="btn" id="downloadBtn" disabled>Download rebuilt archive</button>\n  <button class="btn" id="upBtn" disabled>↑ Up</button>
   <span class="status" id="status">Nenhum pacote aberto.</span>
  </div>
  <input id="archiveInput" type="file" accept=".viv,.big,.abg,.ama,.dua,.fra,.gea,.poa,.spa,.swa,.uka,*/*">
@@ -41,7 +41,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let entries=[],archiveName='',selected=-1,originalSize=0;
+ let entries=[],archiveName='',selected=-1,originalSize=0,currentFolder='';
  const decoder=new TextDecoder('windows-1252');
  const encName=s=>{const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>255)throw Error('O nome contém caracteres que não cabem no padrão do arquivo.');out[i]=c;}return out;};
  const u32=(v)=>v>>>0;
@@ -51,11 +51,29 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
  function render(){
   $('fileCount').textContent='Itens: '+entries.length;
   $('fileList').innerHTML='';
-  if(!entries.length){$('fileList').innerHTML='<div class="empty">O pacote não contém arquivos.</div>';return;}
+  const parts=currentFolder?currentFolder.split('/').filter(Boolean):[];
+  $('crumb').textContent='📁 '+(archiveName||'Pacote')+(currentFolder?' / '+currentFolder:'');
+  $('upBtn').disabled=!currentFolder;
+  const dirs=new Set(),files=[];
   entries.forEach((e,i)=>{
+   const path=e.name.replace(/\\\\/g,'/').split('/').filter(Boolean);
+   const parent=path.slice(0,-1).join('/');
+   if(parent===currentFolder){files.push({e,i,label:path[path.length-1]||e.name});}
+   else if(path.length>parts.length&&path.slice(0,parts.length).join('/')===currentFolder&&path.length>parts.length){dirs.add(path[parts.length]);}
+  });
+  if(!dirs.size&&!files.length){$('fileList').innerHTML='<div class="empty">Esta pasta está vazia.</div>';}
+  [...dirs].sort((a,b)=>a.localeCompare(b)).forEach(dir=>{
+   const row=document.createElement('div');row.className='file';
+   const ico=document.createElement('span');ico.textContent='📁';
+   const name=document.createElement('span');name.className='fname';name.textContent=dir;
+   const size=document.createElement('span');size.className='fsize';size.textContent='Pasta';
+   row.append(ico,name,size);row.addEventListener('click',()=>{currentFolder=currentFolder?currentFolder+'/'+dir:dir;selected=-1;render();});
+   $('fileList').append(row);
+  });
+  files.sort((a,b)=>a.label.localeCompare(b.label)).forEach(({e,i,label})=>{
    const row=document.createElement('div');row.className='file'+(selected===i?' selected':'');
    const ico=document.createElement('span');ico.textContent='📄';
-   const name=document.createElement('span');name.className='fname';name.textContent=e.name;
+   const name=document.createElement('span');name.className='fname';name.textContent=label;
    const size=document.createElement('span');size.className='fsize';size.textContent=fmt(e.data.length);
    row.append(ico,name,size);row.addEventListener('click',()=>{selected=i;render();});
    $('fileList').append(row);
@@ -64,6 +82,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
   else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação.';$('importBtn').disabled=true;}
   $('downloadBtn').disabled=entries.length===0;
  }
+ $('upBtn').addEventListener('click',()=>{if(!currentFolder)return;currentFolder=currentFolder.split('/').slice(0,-1).join('/');selected=-1;render();});
  function parse(buffer){
   const b=new Uint8Array(buffer),v=new DataView(buffer);
   if(b.length<16)throw Error('Arquivo pequeno demais para ter um cabeçalho BIGF.');
@@ -100,7 +119,7 @@ main{max-width:1050px;margin:auto;padding:22px 15px 50px}.top{display:flex;align
  $('openBtn').addEventListener('click',()=>$('archiveInput').click());
  $('archiveInput').addEventListener('change',async ev=>{
   const f=ev.target.files[0];if(!f)return;
-  try{setStatus('Lendo pacote…');const parsed=parse(await f.arrayBuffer());entries=parsed;archiveName=f.name;originalSize=f.size;selected=-1;
+  try{setStatus('Lendo pacote…');const parsed=parse(await f.arrayBuffer());entries=parsed;archiveName=f.name;originalSize=f.size;selected=-1;currentFolder='';
    $('archiveName').textContent='Arquivo: '+archiveName;$('archiveSize').textContent='Tamanho: '+fmt(originalSize);$('crumb').textContent='📁 '+archiveName;render();setStatus('Pacote aberto com sucesso.');
   }catch(err){entries=[];selected=-1;render();setStatus('Erro: '+err.message);$('archiveName').textContent='Arquivo: —';$('archiveSize').textContent='Tamanho: —';}
   ev.target.value='';
