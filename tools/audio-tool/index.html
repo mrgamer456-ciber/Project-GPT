@@ -21,7 +21,7 @@ input[type=file]{display:none}input[type=number],input[type=text]{width:100%;min
 @media(max-width:420px){.controls{grid-template-columns:1fr}.checkgrid{grid-template-columns:1fr}.track{gap:6px}.tag{display:none}}
 
 /* Arrangement View inspirado em DAWs mobile */
-body{background:#05070c;color:#f4f6fb}
+body{background:#05070c;color:#f4f6fb}body.xbox{background:#041009;color:#f4f6fb}body.aero{background:#172638;color:#f4f6fb}
 header{max-width:1320px;padding:18px 16px 8px}
 header h1{font-size:clamp(25px,5vw,36px);margin:4px 0}
 header p{font-size:13px}
@@ -120,7 +120,7 @@ $('play').onclick=()=>{if(selected<0)return;stop();let t=tracks[selected];try{le
 $('preview').onclick=$('play').onclick;$('stop').onclick=stop;
 $('remove').onclick=()=>{if(selected<0)return;stop();tracks.splice(selected,1);selected=tracks.length?Math.min(selected,tracks.length-1):-1;renderList();if(selected>=0)select(selected);else{$('play').disabled=$('stop').disabled=$('remove').disabled=$('export').disabled=$('preview').disabled=$('join').disabled=true;draw();$('duration').textContent='Nenhum áudio selecionado'}};
 $('export').onclick=()=>{try{let t=tracks[selected],p=processBuffer(t,settings());download(wavBlob(p.arrays,p.sampleRate),t.name);say('WAV exportado: PCM 16 bits · 36.000 Hz.','good')}catch(e){say(e.message,'bad')}};
-$('join').onclick=()=>{try{let chunks=[],channels=1,total=0;for(let i=0;i<tracks.length;i++){let t=tracks[i];if(t.muted||tracks.some(x=>x.solo)&&!t.solo)continue;let o=i===selected?settings():{start:t.start??0,end:t.end??t.buffer.duration,fadein:t.fadein??0,fadeout:t.fadeout??0,volume:(t.volume??100)/100};let p=processBuffer(t,o);channels=Math.max(channels,p.channels);chunks.push(p);total+=p.arrays[0].length}let joined=Array.from({length:channels},()=>new Float32Array(total));let off=0;for(let p of chunks){let n=p.arrays[0].length;for(let c=0;c<channels;c++){let src=p.arrays[Math.min(c,p.arrays.length-1)];joined[c].set(src,off)}off+=n}download(wavBlob(joined,chunks[0].sampleRate),'audio_junto');say('Todas as faixas foram unidas em sequência e exportadas em WAV PCM 16-bit / 36 kHz.','good')}catch(e){say('Erro ao juntar: '+e.message,'bad')}};
+$('join').onclick=()=>{try{let chunks=[],channels=1,total=0;for(let i=0;i<tracks.length;i++){let t=tracks[i];if(t.muted||tracks.some(x=>x.solo)&&!t.solo)continue;let o=i===selected?settings():{start:t.start??0,end:t.end??t.buffer.duration,fadein:t.fadein??0,fadeout:t.fadeout??0,volume:(t.volume??100)/100};let p=processBuffer(t,o);channels=Math.max(channels,p.channels);chunks.push(p);total+=p.arrays[0].length}if(!chunks.length)throw Error('Todas as faixas estão silenciadas. Ative pelo menos uma faixa para exportar.');let joined=Array.from({length:channels},()=>new Float32Array(total));let off=0;for(let p of chunks){let n=p.arrays[0].length;for(let c=0;c<channels;c++){let src=p.arrays[Math.min(c,p.arrays.length-1)];joined[c].set(src,off)}off+=n}download(wavBlob(joined,chunks[0].sampleRate),'audio_junto');say('Todas as faixas foram unidas em sequência e exportadas em WAV PCM 16-bit / 36 kHz.','good')}catch(e){say('Erro ao juntar: '+e.message,'bad')}};
 $('theme').onchange=e=>{document.body.className=e.target.value==='ps2'?'':e.target.value};
 draw();
 
