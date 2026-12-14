@@ -116,6 +116,7 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
 <section class="panel">
  <div class="toolbar">
   <label class="btn primary" for="archiveInput" style="display:inline-block">Choose VIV / BIG file</label>
+  <button class="btn" id="extractBtn" disabled>Extract selected file</button>
   <button class="btn" id="importBtn" disabled>Import selected file</button>
   <button class="btn" id="downloadBtn" disabled>Download rebuilt archive</button>
   <button class="btn" id="upBtn" disabled>↑ Up</button>
@@ -178,8 +179,8 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
    row.append(ico,name,size);row.addEventListener('click',()=>{selected=i;render();});
    $('fileList').append(row);
   });
-  if(selected>=0){$('selectedInfo').textContent='Selecionado: '+entries[selected].name+' · '+fmt(entries[selected].data.length);$('importBtn').disabled=false;}
-  else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação.';$('importBtn').disabled=true;}
+  if(selected>=0){$('selectedInfo').textContent='Selecionado: '+entries[selected].name+' · '+fmt(entries[selected].data.length);$('importBtn').disabled=false;$('extractBtn').disabled=false;}
+  else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação ou extração.';$('importBtn').disabled=true;$('extractBtn').disabled=true;}
   $('downloadBtn').disabled=entries.length===0;
  }
  $('upBtn').addEventListener('click',()=>{if(!currentFolder)return;currentFolder=currentFolder.split('/').slice(0,-1).join('/');selected=-1;render();});
@@ -238,6 +239,17 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
    $('archiveName').textContent='Arquivo: '+archiveName;$('archiveSize').textContent='Tamanho: '+fmt(originalSize);$('crumb').textContent='📁 '+archiveName;render();setStatus('Pacote aberto com sucesso.');
   }catch(err){entries=[];selected=-1;render();setStatus('Falha ao abrir '+f.name+': '+(err?.message||String(err)));$('archiveName').textContent='Arquivo: —';$('archiveSize').textContent='Tamanho: —';}
   ev.target.value='';
+ });
+ $('extractBtn').addEventListener('click',()=>{
+  if(selected<0||!entries[selected])return;
+  try{
+   const entry=entries[selected],blob=new Blob([entry.data],{type:'application/octet-stream'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   const downloadName=entry.name.replace(/\\/g,'/').split('/').filter(Boolean).pop()||'extracted_file.bin';
+   a.href=url;a.download=downloadName;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),2000);
+   setStatus('Extração iniciada: '+entry.name+' ('+fmt(entry.data.length)+').');
+  }catch(err){setStatus('Falha ao extrair: '+(err?.message||String(err)));}
  });
  $('importBtn').addEventListener('click',()=>{if(selected>=0)$('replacementInput').click();});
  $('replacementInput').addEventListener('change',async ev=>{
