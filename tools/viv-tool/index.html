@@ -106,6 +106,28 @@ body[data-skin=aero] .theme-btn{background:rgba(255,255,255,.38);border-color:rg
 body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.75)}
 @media(prefers-reduced-motion:reduce){body[data-skin=aero] #ambient-scene:before{animation:none}}
 
+
+/* Explorer upgrades: search, view modes and properties */
+.explorer-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.explorer-tools input{flex:1;min-width:150px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d1929;color:var(--text)}
+.view-btn{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:transparent;color:var(--text);font-weight:700;cursor:pointer}
+.view-btn[aria-pressed=true]{outline:2px solid var(--accent);background:#477b7040}
+#fileList.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:7px;padding:8px}
+#fileList.icons .file{display:flex;min-height:104px;flex-direction:column;justify-content:center;text-align:center;border:1px solid var(--line);border-radius:10px;gap:5px;overflow:hidden}
+#fileList.icons .fname{width:100%;font-size:13px}
+#fileList.icons .fsize{white-space:normal}
+.properties{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#0b172755}
+.properties h3{margin:0 0 8px;font-size:14px}
+.properties-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+.property{padding:7px 9px;border-radius:8px;background:#08132235;min-width:0}
+.property small{display:block;color:var(--muted);font-size:11px}
+.property strong{display:block;overflow-wrap:anywhere;font-size:13px}
+body[data-skin=aero] .explorer-tools input{background:#ffffffa8;color:#123451}
+body[data-skin=aero] .properties{background:#ffffff55}
+body[data-skin=aero] .property{background:#ffffff55}
+body[data-skin=xbox] .properties{background:#07100688}
+@media(max-width:560px){#fileList.icons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body data-skin="ps2"><div id="ambient-scene" aria-hidden="true"></div><main>
@@ -118,18 +140,22 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
   <label class="btn primary" for="archiveInput" style="display:inline-block">Choose VIV / BIG file</label>
   <button class="btn" id="extractBtn" disabled>Extract selected file</button>
   <button class="btn" id="importBtn" disabled>Import selected file</button>
+  <button class="btn" id="bulkImportBtn" disabled>Import multiple files</button>
   <button class="btn" id="downloadBtn" disabled>Download rebuilt archive</button>
   <button class="btn" id="upBtn" disabled>↑ Up</button>
   <span class="status" id="status">Nenhum pacote aberto.</span>
  </div>
  <input id="archiveInput" type="file" accept=".viv,.big,.abg,.ama,.dua,.fra,.gea,.poa,.spa,.swa,.uka,*/*">
  <input id="replacementInput" type="file">
+ <input id="bulkInput" type="file" multiple style="display:none">
  <div class="meta"><span id="archiveName">Arquivo: —</span><span id="fileCount">Itens: 0</span><span id="archiveSize">Tamanho: —</span></div>
 </section>
 <section class="panel">
  <div class="crumb" id="crumb">📁 Conteúdo do pacote</div>
+ <div class="explorer-tools"><input id="searchInput" type="search" placeholder="Pesquisar arquivos e pastas…"><button class="view-btn" id="listViewBtn" type="button" aria-pressed="true">☷ Lista</button><button class="view-btn" id="iconViewBtn" type="button" aria-pressed="false">▦ Ícones</button></div>
  <div class="list" id="fileList"><div class="empty">Abra um arquivo .VIV ou .BIG para listar o conteúdo.</div></div>
  <p class="note" id="selectedInfo">Selecione um arquivo da lista para habilitar a importação.</p>
+ <div class="properties" id="properties"><h3>Propriedades do arquivo</h3><div class="note">Selecione um arquivo para ver os detalhes.</div></div>
 </section>
 <section class="panel note">
  <strong>Como usar:</strong> abra o pacote, toque no arquivo que deseja substituir, escolha a versão modificada em Import e depois use Download. O nome interno original é preservado. O processamento acontece localmente no navegador.
@@ -142,7 +168,7 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
  const $=id=>document.getElementById(id);
  document.querySelectorAll("[data-theme]").forEach(btn=>btn.addEventListener("click",()=>{const theme=btn.dataset.theme;document.body.dataset.skin=theme;document.querySelectorAll("[data-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));try{localStorage.setItem("viv-tool-theme",theme);}catch(_){}}));
  try{const saved=localStorage.getItem("viv-tool-theme");if(["ps2","xbox","aero"].includes(saved)){document.body.dataset.skin=saved;document.querySelectorAll("[data-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.theme===saved)));}}catch(_){}
- let entries=[],archiveName='',archiveMagic='BIGF',selected=-1,originalSize=0,currentFolder='',sizeLittleEndian=false,dataAlignment=1,alignmentRemainder=0;
+ let entries=[],archiveName='',archiveMagic='BIGF',selected=-1,originalSize=0,currentFolder='',sizeLittleEndian=false,dataAlignment=1,alignmentRemainder=0,viewMode='list';
  const decoder=new TextDecoder('windows-1252');
  const encName=s=>{const out=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>255)throw Error('O nome contém caracteres que não cabem no padrão do arquivo.');out[i]=c;}return out;};
  const u32=(v)=>v>>>0;
@@ -170,16 +196,16 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
  }
  function render(){
   $('fileCount').textContent='Itens: '+entries.length;
-  $('fileList').innerHTML='';
+  $('fileList').innerHTML='';$('fileList').classList.toggle('icons',viewMode==='icons');
   const parts=currentFolder?currentFolder.split('/').filter(Boolean):[];
   $('crumb').textContent='📁 '+(archiveName||'Pacote')+(currentFolder?' / '+currentFolder:'');
   $('upBtn').disabled=!currentFolder;
-  const dirs=new Set(),files=[];
+  const dirs=new Set(),files=[],term=$('searchInput').value.trim().toLocaleLowerCase();
   entries.forEach((e,i)=>{
    const path=e.name.split(String.fromCharCode(92)).join('/').split('/').filter(Boolean);
    const parent=path.slice(0,-1).join('/');
-   if(parent===currentFolder){files.push({e,i,label:path[path.length-1]||e.name});}
-   else if(path.length>parts.length&&path.slice(0,parts.length).join('/')===currentFolder&&path.length>parts.length){dirs.add(path[parts.length]);}
+   if(parent===currentFolder){const label=path[path.length-1]||e.name;if(!term||label.toLocaleLowerCase().includes(term)||e.name.toLocaleLowerCase().includes(term))files.push({e,i,label});}
+   else if(path.length>parts.length&&path.slice(0,parts.length).join('/')===currentFolder&&path.length>parts.length){const d=path[parts.length];if(!term||d.toLocaleLowerCase().includes(term))dirs.add(d);}
   });
   if(!dirs.size&&!files.length){$('fileList').innerHTML='<div class="empty">Esta pasta está vazia.</div>';}
   [...dirs].sort((a,b)=>a.localeCompare(b)).forEach(dir=>{
@@ -198,10 +224,15 @@ body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.
    row.append(ico,name,size);row.addEventListener('click',()=>{selected=i;render();});
    $('fileList').append(row);
   });
-  if(selected>=0){$('selectedInfo').textContent='Selecionado: '+entries[selected].name+' · '+fmt(entries[selected].data.length);$('importBtn').disabled=false;$('extractBtn').disabled=false;}
-  else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação ou extração.';$('importBtn').disabled=true;$('extractBtn').disabled=true;}
-  $('downloadBtn').disabled=entries.length===0;
+  if(selected>=0&&entries[selected]){const e=entries[selected],ext=e.name.includes('.')?e.name.split('.').pop().toUpperCase():'—';$('selectedInfo').textContent='Selecionado: '+e.name+' · '+fmt(e.data.length);$('importBtn').disabled=false;$('extractBtn').disabled=false;$('properties').innerHTML='<h3>Propriedades do arquivo</h3><div class="properties-grid"><div class="property"><small>Nome interno</small><strong></strong></div><div class="property"><small>Extensão</small><strong></strong></div><div class="property"><small>Tamanho</small><strong></strong></div><div class="property"><small>Posição na lista</small><strong></strong></div><div class="property"><small>Caminho interno</small><strong></strong></div></div>';const vals=[e.name,ext,fmt(e.data.length),(selected+1)+' de '+entries.length,e.name.includes('/')?e.name.substring(0,e.name.lastIndexOf('/')):'Pasta raiz'];$('properties').querySelectorAll('strong').forEach((el,i)=>el.textContent=vals[i]);}
+  else{$('selectedInfo').textContent='Selecione um arquivo da lista para habilitar a importação ou extração.';$('importBtn').disabled=true;$('extractBtn').disabled=true;$('properties').innerHTML='<h3>Propriedades do arquivo</h3><div class="note">Selecione um arquivo para ver os detalhes.</div>';}
+  $('downloadBtn').disabled=entries.length===0;$('bulkImportBtn').disabled=entries.length===0;
  }
+ $('searchInput').addEventListener('input',()=>{selected=-1;render();});
+ $('listViewBtn').addEventListener('click',()=>{viewMode='list';$('listViewBtn').setAttribute('aria-pressed','true');$('iconViewBtn').setAttribute('aria-pressed','false');render();});
+ $('iconViewBtn').addEventListener('click',()=>{viewMode='icons';$('listViewBtn').setAttribute('aria-pressed','false');$('iconViewBtn').setAttribute('aria-pressed','true');render();});
+ $('bulkImportBtn').addEventListener('click',()=>{$('bulkInput').click();});
+ $('bulkInput').addEventListener('change',async ev=>{const files=[...(ev.target.files||[])];if(!files.length){setStatus('Importação em lote cancelada.');return;}let ok=0,miss=[];try{for(const file of files){const name=file.name.toLocaleLowerCase();const matches=entries.filter(e=>e.name.split('/').pop().split(String.fromCharCode(92)).pop().toLocaleLowerCase()===name);if(matches.length!==1){miss.push(file.name+(matches.length?' (nome duplicado no pacote)':' (não encontrado no pacote)'));continue;}matches[0].data=new Uint8Array(await file.arrayBuffer());ok++;}render();if(ok){setStatus('Importação em lote concluída: '+ok+' arquivo(s) substituído(s).'+(miss.length?' Não importados: '+miss.join('; '):' Baixe o pacote reconstruído.'));playFeedback('success');}else{setStatus('Nenhum arquivo foi importado. '+miss.join('; '));playFeedback('error');}}catch(err){setStatus('Erro na importação em lote: '+(err?.message||String(err)));playFeedback('error');}ev.target.value='';});
  $('upBtn').addEventListener('click',()=>{if(!currentFolder)return;currentFolder=currentFolder.split('/').slice(0,-1).join('/');selected=-1;render();});
  function parse(buffer){
   const b=new Uint8Array(buffer),v=new DataView(buffer);
