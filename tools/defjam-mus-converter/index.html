@@ -40,6 +40,65 @@ body[data-skin=xbox]{color:#eaffdf}
 body[data-skin=aero]{color:#123b59}
 body[data-skin=aero] main{background:rgba(235,249,255,.76);border:1px solid rgba(255,255,255,.8);box-shadow:0 18px 55px rgba(0,42,75,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:18px}
 @media(prefers-reduced-motion:reduce){.ps2-rect,.xbox-bubble,.aero-fish,body[data-skin=aero] #ambient-scene:before{animation:none!important}}
+
+/* MUS: painel azul-claro translúcido para deixar o tema aparecer */
+body[data-skin] main{
+ background:linear-gradient(145deg,rgba(112,183,235,.24),rgba(48,112,174,.16))!important;
+ border:1px solid rgba(190,225,255,.38);
+ box-shadow:0 18px 60px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.16);
+ backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+}
+body[data-skin] .panel{background:rgba(105,165,220,.13);border-color:rgba(177,211,247,.24)}
+body[data-skin] .drop{background:rgba(123,177,224,.16);border-color:rgba(184,218,255,.48)}
+body[data-skin] .status{background:rgba(7,24,48,.27);border:1px solid rgba(190,220,255,.2)}
+body[data-skin] select,body[data-skin] input[type=number]{background:rgba(11,32,58,.36)}
+body[data-skin] .themebar{background:rgba(120,180,230,.14)}
+body[data-skin=aero] main{color:#123b59}
+body[data-skin=aero] p{color:#214f6e}
+body[data-skin=aero] .drop{background:rgba(225,246,255,.32);color:#123b59}
+body[data-skin=aero] .status{background:rgba(226,246,255,.34);color:#123b59}
+body[data-skin=aero] select,body[data-skin=aero] input[type=number]{background:rgba(238,250,255,.55);color:#123b59}
+
+/* Windows Vista-inspired Aero scenery */
+body[data-skin=aero]{
+ background:
+  radial-gradient(ellipse at 18% 12%,rgba(255,255,255,.88),transparent 23%),
+  radial-gradient(ellipse at 78% 18%,rgba(255,255,255,.55),transparent 25%),
+  linear-gradient(180deg,#8edcff 0%,#55b9e9 48%,#1689c5 66%,#07578c 100%)!important;
+ background-attachment:fixed!important;
+}
+body[data-skin=aero] #ambient-scene:before{
+ content:"";position:absolute;inset:58% -8% 7%;
+ background:
+  repeating-radial-gradient(ellipse at 48% 15%,transparent 0 25px,rgba(226,250,255,.28) 27px,transparent 30px 58px),
+  linear-gradient(180deg,rgba(79,196,235,.65),rgba(0,91,151,.82));
+ border-top:2px solid rgba(231,252,255,.65);
+ animation:aero-water 16s ease-in-out infinite alternate;
+}
+@keyframes aero-water{to{transform:translateX(2%) scaleY(1.04);filter:hue-rotate(9deg)}}
+body[data-skin=aero] #ambient-scene:after{
+ content:"";position:absolute;left:-3%;right:-3%;bottom:0;height:12%;
+ background:
+  radial-gradient(ellipse at 20% 0%,rgba(204,255,161,.65),transparent 34%),
+  repeating-linear-gradient(105deg,rgba(117,193,81,.85) 0 3px,rgba(52,139,64,.92) 4px 8px),
+  linear-gradient(#68b94d,#246c36);
+ box-shadow:0 -8px 24px rgba(15,90,80,.25);
+}
+body[data-skin=aero] .aero-fish{z-index:1;filter:drop-shadow(0 2px 5px #063c6866)}
+body[data-skin=aero] main{
+ background:linear-gradient(145deg,rgba(245,252,255,.48),rgba(196,231,250,.27))!important;
+ border:1px solid rgba(255,255,255,.72)!important;
+ box-shadow:0 18px 55px rgba(0,42,75,.25),inset 0 1px rgba(255,255,255,.85)!important;
+ backdrop-filter:blur(13px) saturate(1.35);-webkit-backdrop-filter:blur(13px) saturate(1.35);
+}
+body[data-skin=aero] .themebar,body[data-skin=aero] .panel{
+ background:rgba(239,250,255,.35)!important;border-color:rgba(255,255,255,.68)!important;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+body[data-skin=aero] .theme-btn{background:rgba(255,255,255,.38);border-color:rgba(255,255,255,.8)}
+body[data-skin=aero] .theme-btn[aria-pressed=true]{background:rgba(255,255,255,.75)}
+@media(prefers-reduced-motion:reduce){body[data-skin=aero] #ambient-scene:before{animation:none}}
+
 </style>
 </head>
 <body data-skin="ps2"><div id="ambient-scene" aria-hidden="true"></div><main>
@@ -418,7 +477,7 @@ window.Module={
    el.style.left=left+'%';el.style.top=top+'%';el.style.setProperty('--dur',dur+'s');
    if(theme==='ps2'){el.style.width=(55+Math.random()*155)+'px';el.style.height=(12+Math.random()*34)+'px';el.style.setProperty('--rot',(-28+Math.random()*56)+'deg');el.style.animationDelay=(-Math.random()*dur)+'s';}
    else if(theme==='xbox'){const size=14+Math.random()*72;el.style.width=size+'px';el.style.height=size+'px';el.style.setProperty('--drift',(-55+Math.random()*110)+'px');el.style.animationDelay=(-Math.random()*dur)+'s';}
-   else{el.style.top=(18+Math.random()*72)+'%';el.style.animationDelay=(-Math.random()*dur)+'s';el.style.opacity='.72';}
+   else{el.style.top=(63+Math.random()*25)+'%';el.style.animationDelay=(-Math.random()*dur)+'s';el.style.opacity='.72';}
    scene.append(el);
   }
  }
