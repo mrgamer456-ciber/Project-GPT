@@ -24,7 +24,7 @@ body.xbox{--bg:#07140d;--panel:#10271a;--panel2:#173522;--line:#2c6842;--accent:
 <h2 style="margin-top:20px">2. Adicione sua imagem aqui</h2>
 <label class="upload" for="imageFile"><span style="font-size:28px">▧</span><strong>Escolher imagem</strong><span class="muted">PNG, JPG ou WEBP · será convertida para textura 128 × 128</span><input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="field"><label for="title">Nome do save</label><input id="title" type="text" maxlength="32" value="Meu Save"></div>
-<div class="field"><label for="iconName">Nome do arquivo de ícone</label><input id="iconName" type="text" maxlength="24" value="opl.icn"></div>
+<div class="field"><label for="iconName">Nome do arquivo de ícone</label><input id="iconName" type="text" maxlength="24" value="icon.icn"></div>
 <h2 style="margin-top:20px">3. Fundo do Memory Card</h2>
 <div class="field"><label>Cor do fundo</label><div class="colors"><span class="coloritem">Azul PS2 <input type="color" id="bg1" value="#174b91"></span><span class="coloritem">Cor 2 <input type="color" id="bg2" value="#287fc4"></span><span class="coloritem">Cor 3 <input type="color" id="bg3" value="#102d68"></span><span class="coloritem">Cor 4 <input type="color" id="bg4" value="#2257a0"></span></div></div>
 <div class="field"><label for="opacity">Opacidade do fundo: <output id="opacityOut">75</output>/128</label><input id="opacity" type="range" min="0" max="128" value="96"></div>
@@ -41,7 +41,7 @@ body.xbox{--bg:#07140d;--panel:#10271a;--panel2:#173522;--line:#2c6842;--accent:
 <div class="status" id="resultInfo">Ainda não há arquivos gerados.</div>
 <p class="foot">Ferramenta experimental. Gera um icon.sys de 964 bytes e um modelo ICN estático. O arquivo de dados do jogo/save não é criado nem alterado.</p>
 </section></div>
-<p class="foot">Processamento local: suas imagens não são enviadas para um servidor. O formato ICN usa geometria triangular, coordenadas fixas 12.4? e textura RGB555 conforme a implementação de referência PS2 IconSys.</p>
+<p class="foot">Processamento local: suas imagens não são enviadas para um servidor. O formato ICN usa geometria triangular, coordenadas em ponto fixo com 12 bits fracionários e textura RGB555 conforme a implementação de referência PS2 IconSys.</p>
 </main>
 <script>
 (()=> {
@@ -62,7 +62,7 @@ function makeIconSys(title,file){const b=new ArrayBuffer(964),v=new DataView(b),
 [1,2,3,4].forEach((n,i)=>{const rgb=color($('bg'+n).value);for(let j=0;j<4;j++)v.setUint32(16+i*16+j*4,j===3?128:Math.round(rgb[j]*128/255),true)});
 const dirs=[[0.5,0.5,-1,0],[-0.5,0.5,-1,0],[0,-0.5,-1,0]],cols=[[1,1,1,1],[.5,.5,.5,1],[.35,.35,.35,1]];dirs.forEach((d,i)=>d.forEach((n,j)=>v.setFloat32(80+i*16+j*4,n,true)));cols.forEach((d,i)=>d.forEach((n,j)=>v.setFloat32(128+i*16+j*4,n,true)));[.45,.45,.45,1].forEach((n,j)=>v.setFloat32(176+j*4,n,true));
 let t=title.slice(0,32),sj=asciiSJIS(t);let line=Number($('linebreak').value);if(line===0){const p=t.indexOf(' ');line=p>0?p:0}const offset=line>0?asciiSJIS(t.slice(0,line)).length:0;v.setUint16(6,offset,true);u.set(sj.slice(0,66),192);
-const name=(file||'opl.icn').replace(/[^a-zA-Z0-9_.-]/g,'_').slice(0,31)||'opl.icn';[260,324,388].forEach(o=>{u.set(new TextEncoder().encode(name),o)});return new Uint8Array(b)}
+const name=(file||'icon.icn').replace(/[^a-zA-Z0-9_.-]/g,'_').slice(0,31)||'opl.icn';[260,324,388].forEach(o=>{u.set(new TextEncoder().encode(name),o)});return new Uint8Array(b)}
 function texBytes(){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');if(image){const sc=Math.max(128/image.width,128/image.height),w=image.width*sc,h=image.height*sc;x.drawImage(image,(128-w)/2,(128-h)/2,w,h)}else{x.drawImage(sample,0,0)}const d=x.getImageData(0,0,128,128).data,out=new Uint8Array(32768),v=new DataView(out.buffer);for(let y=0;y<128;y++)for(let xx=0;xx<128;xx++){const src=((127-y)*128+xx)*4,i=(y*128+xx)*2,r=d[src],g=d[src+1],b=d[src+2],q=((r>>3)&31)|(((g>>3)&31)<<5)|(((b>>3)&31)<<10);v.setUint16(i,q,true)}return out}
 function mesh(){const faces=[];const add=(a,b,c,n,uv)=>faces.push([a,b,c].map((p,i)=>({p,n,uv:uv[i]})));
 const quad=(a,b,c,d,n)=>{add(a,b,c,n,[[0,1],[1,1],[1,0]]);add(a,c,d,n,[[0,1],[1,0],[0,0]])};
