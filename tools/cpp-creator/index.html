@@ -85,7 +85,6 @@ document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.
 document.getElementById('check').onclick=()=>{const s=editor.value,stack=[],pairs={')':'(',']':'[','}':'{'},opens='([{';let quote='',escape=false,line=1,error='';for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];if(c==='\n')line++;if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='"'||c==="'"||c==='\x60'){quote=c;continue}if(c==='/'&&n==='/'){while(i<s.length&&s[i]!=='\n')i++;line++;continue}if(opens.includes(c))stack.push({c,line});else if(pairs[c]){const top=stack.pop();if(!top||top.c!==pairs[c]){error='Delimitador inesperado '+c+' na linha '+line;break}}}if(!error&&stack.length)error='Falta fechar '+stack[stack.length-1].c+' (linha '+stack[stack.length-1].line+')';status('checkstatus',error?'⚠ '+error:'✓ Delimitadores básicos parecem equilibrados. Isso não substitui compilar o projeto.')};
 load();
 
-<script>
 (() => {
   const $ = id => document.getElementById(id);
   const keyInput = $('gemini-key');
@@ -174,7 +173,6 @@ load();
     $('gemini-answer').textContent = 'Chave e conversa limpas desta sessão.';
     setStatus('Chave removida do campo e histórico apagado.');
   });
-})();
-</script>
+})();})();
 
 </script></body></html>
