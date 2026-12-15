@@ -175,8 +175,7 @@ loadTemplate();
       editor.value = match[1].trim() + '\n';
       setStatus('Bloco de código inserido no editor. Confira antes de usar.');
     } else {
-      editor.value = latestAnswer;
-      setStatus('Resposta inserida no editor; revise e remova explicações que não sejam código.');
+      setStatus('A resposta não contém um bloco de código. Peça ao Gemini para mostrar o código em um bloco ```js ou ```cpp.');
     }
   });
   $('gemini-clear').addEventListener('click', () => {
