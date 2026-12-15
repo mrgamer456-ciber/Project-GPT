@@ -1,0 +1,3 @@
+Pasta para enviar arquivos XML para análise.
+
+Coloque os arquivos .xml nesta pasta e depois envie o link da pasta no GitHub.
