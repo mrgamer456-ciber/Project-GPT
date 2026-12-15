@@ -99,7 +99,6 @@ document.getElementById('reset').addEventListener('click',loadTemplate);
 document.getElementById('check').addEventListener('click',()=>{const s=editor.value;let stack=[],pairs={')':'(',']':'[','}':'{'};let quote=null,escape=false,line=1,error='';for(let i=0;i<s.length;i++){let c=s[i];if(c==='\n')line++;if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote=null;continue}if(c==='"'||c==="'"||c==='\x60'){quote=c;continue}if(c==='('||c==='['||c==='{')stack.push({c,line});else if(pairs[c]){let top=stack.pop();if(!top||top.c!==pairs[c]){error='Delimitador inesperado '+c+' na linha '+line+'.';break}}}if(!error&&quote)error='Possível texto sem fechamento: '+quote+'.';if(!error&&stack.length)error='Falta fechar '+stack[stack.length-1].c+' aberto na linha '+stack[stack.length-1].line+'.';setStatus('checkstatus',error?'⚠ '+error:'✓ Delimitadores básicos parecem estar equilibrados. Isso não substitui testar no Athena.')});
 loadTemplate();
 
-<script>
 (() => {
   const $ = id => document.getElementById(id);
   const keyInput = $('gemini-key');
@@ -188,7 +187,6 @@ loadTemplate();
     $('gemini-answer').textContent = 'Chave e conversa limpas desta sessão.';
     setStatus('Chave removida do campo e histórico apagado.');
   });
-})();
-</script>
+})();})();
 
 </script></body></html>
