@@ -18,20 +18,21 @@ button{border:0;border-radius:11px;padding:12px 16px;font:700 14px system-ui;cur
 </style></head>
 <body><main>
 <header class="top"><a class="brand" href="../../">✳ Project-GPT<small>independent lab</small></a><a class="back" href="../../">← Laboratórios</a></header>
-<section class="hero"><div class="tag">LAB 015 · DEF JAM FIGHT FOR NY</div><h1>MPC Video Extractor</h1><p>Extraia o fluxo de vídeo MPEG-2 de arquivos MPC da Electronic Arts e salve como vídeo elementar M2V ou MPG.</p></section>
+<section class="hero"><div class="tag">LAB 015 · DEF JAM FIGHT FOR NY</div><h1>MPC Video Extractor</h1><p>Extraia os blocos de vídeo MPEG-2 MPCh de arquivos MPC da Electronic Arts, mesmo quando houver outros identificadores entre eles. Salve como M2V ou MPG.</p></section>
 <section class="panel">
 <label class="drop"><strong>📼 Selecione seu arquivo MPC</strong><span>O arquivo é processado localmente no navegador. Nada é enviado.</span><input id="file" type="file" accept=".mpc,.MPC,application/octet-stream"></label>
 <div class="grid">
 <div class="metric"><small>Arquivo</small><strong id="fileName">—</strong></div>
 <div class="metric"><small>Tamanho</small><strong id="fileSize">—</strong></div>
 <div class="metric"><small>Chunks MPCh</small><strong id="chunks">—</strong></div>
+<div class="metric"><small>Blocos não vídeo ignorados</small><strong id="skipped">—</strong></div>
 <div class="metric"><small>Fluxo MPEG-2</small><strong id="streamSize">—</strong></div>
 <div class="metric"><small>Resolução detectada</small><strong id="resolution">—</strong></div>
 <div class="metric"><small>FPS detectado</small><strong id="fps">—</strong></div>
 </div>
 <div class="actions"><button id="analyze" disabled>Analisar MPC</button><button id="downloadM2v" disabled>Baixar M2V</button><button id="downloadMpg" disabled>Baixar MPG</button></div>
 <div class="status" id="status">Aguardando um arquivo MPC…</div>
-<p class="note">Esta versão extrai o vídeo MPEG-2 sem recodificar, preservando a qualidade original. M2V/MPG aqui são fluxos de vídeo sem áudio. A sincronização com o áudio do jogo e a conversão para MP4 serão etapas separadas, após validarmos as amostras.</p>
+<p class="note">Esta versão procura os blocos MPCh e pula trechos com outros identificadores (por exemplo, SCHl), em vez de abortar imediatamente. M2V/MPG são fluxos de vídeo sem áudio: o áudio original ainda não é extraído nem sincronizado. A conversão de volta para MPC também não está implementada.</p>
 </section>
 <p class="foot">Project-GPT · Processamento local · <a href="https://github.com/mrgamer456-ciber/Project-GPT">Código-fonte</a></p>
 </main>
@@ -41,33 +42,41 @@ const $=id=>document.getElementById(id);
 let file=null,videoBytes=null,baseName='cutscene';
 const fpsTable={1:24000/1001,2:24,3:25,4:30000/1001,5:30,6:50,7:60000/1001,8:60};
 function fmt(n){return n.toLocaleString('pt-BR')}
-function reset(){videoBytes=null;['chunks','streamSize','resolution','fps'].forEach(id=>$(id).textContent='—');$('downloadM2v').disabled=true;$('downloadMpg').disabled=true;$('analyze').disabled=!file}
+function reset(){videoBytes=null;['chunks','skipped','streamSize','resolution','fps'].forEach(id=>$(id).textContent='—');$('downloadM2v').disabled=true;$('downloadMpg').disabled=true;$('analyze').disabled=!file}
 $('file').addEventListener('change',()=>{file=$('file').files[0]||null;reset();$('fileName').textContent=file?file.name:'—';$('fileSize').textContent=file?(file.size/1048576).toFixed(2)+' MB':'—';baseName=file?file.name.replace(/\.mpc$/i,''):'cutscene';$('status').className='status';$('status').textContent=file?'Arquivo carregado. Toque em Analisar MPC.':'Aguardando um arquivo MPC…'});
 function detectMpegHeader(bytes){for(let i=0;i+8<bytes.length;i++){if(bytes[i]===0&&bytes[i+1]===0&&bytes[i+2]===1&&bytes[i+3]===0xb3){const w=(bytes[i+4]<<4)|(bytes[i+5]>>4),h=((bytes[i+5]&15)<<8)|bytes[i+6],rate=bytes[i+7]&15;return {w,h,fps:fpsTable[rate]||null}}}return null}
 $('analyze').addEventListener('click',async()=>{
  if(!file)return;reset();$('analyze').disabled=true;$('status').className='status';$('status').textContent='Lendo cabeçalhos e reunindo os blocos MPCh…';
  try{
   const data=new Uint8Array(await file.arrayBuffer());if(data.length<8)throw Error('Arquivo pequeno demais para conter um cabeçalho MPC.');
-  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);let offset=0,count=0,total=0;const parts=[];
+  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);let offset=0,count=0,total=0,skipped=0;const parts=[],skippedTags={};
+  const tagAt=i=>String.fromCharCode(data[i],data[i+1],data[i+2],data[i+3]);
+  const findNextVideo=start=>{for(let i=start;i+8<=data.length;i++){if(tagAt(i)==='MPCh')return i}return -1};
+  // MPC pode conter blocos auxiliares/áudio EA entre os blocos de vídeo.
+  // Em vez de abortar no primeiro tag diferente, localizamos o próximo MPCh
+  // e só extraímos blocos cujo cabeçalho e tamanho sejam válidos.
   while(offset+8<=data.length){
-   // Alguns dumps podem terminar com preenchimento zero.
-   let zero=true;for(let z=offset;z<Math.min(offset+16,data.length);z++){if(data[z]!==0){zero=false;break}}
-   if(zero)break;
-   const tag=String.fromCharCode(data[offset],data[offset+1],data[offset+2],data[offset+3]);
+   const videoOffset=tagAt(offset)==='MPCh'?offset:findNextVideo(offset);
+   if(videoOffset<0)break;
+   if(videoOffset>offset){
+    const otherTag=tagAt(offset);skipped++;skippedTags[otherTag]=(skippedTags[otherTag]||0)+1;
+   }
+   offset=videoOffset;
    const size=view.getUint32(offset+4,true);
-   if(tag!=='MPCh')throw Error('Chunk inesperado "'+tag+'" no offset 0x'+offset.toString(16)+'. O arquivo pode usar uma variante ainda não suportada.');
-   if(size<8||offset+size>data.length)throw Error('Tamanho inválido no chunk MPCh '+(count+1)+'.');
+   if(size<8||offset+size>data.length)throw Error('Tamanho inválido no chunk MPCh no offset 0x'+offset.toString(16)+'.');
    const payload=data.subarray(offset+8,offset+size);if(!payload.length)throw Error('Chunk MPCh vazio.');
+   // Evita aceitar uma ocorrência casual de "MPCh" dentro de dados de áudio.
+   let hasStartCode=false;for(let i=0;i+3<payload.length;i++){if(payload[i]===0&&payload[i+1]===0&&payload[i+2]===1){hasStartCode=true;break}}
+   if(!hasStartCode)throw Error('O bloco MPCh no offset 0x'+offset.toString(16)+' não contém códigos de início MPEG reconhecíveis.');
    parts.push(payload);total+=payload.length;count++;offset+=size;
   }
-  if(!count)throw Error('Nenhum chunk MPCh válido foi encontrado.');
-  if(offset<data.length){const rest=data.subarray(offset);if(rest.some(v=>v!==0))throw Error('Há dados finais não reconhecidos após o último chunk. A extração foi interrompida para evitar arquivo incompleto.')}
+  if(!count)throw Error('Nenhum chunk MPCh válido foi encontrado. Confira se este MPC usa a variante de vídeo esperada.');
   const out=new Uint8Array(total);let p=0;for(const part of parts){out.set(part,p);p+=part.length}
   const info=detectMpegHeader(out);if(!info)throw Error('Os chunks MPCh foram lidos, mas não encontrei o cabeçalho de sequência MPEG-2 para confirmar o fluxo.');
   videoBytes=out;
-  $('chunks').textContent=fmt(count);$('streamSize').textContent=(total/1048576).toFixed(2)+' MB';$('resolution').textContent=info.w+' × '+info.h;$('fps').textContent=info.fps?info.fps.toFixed(3):'não identificado';
+  $('chunks').textContent=fmt(count);$('skipped').textContent=fmt(skipped);$('streamSize').textContent=(total/1048576).toFixed(2)+' MB';$('resolution').textContent=info.w+' × '+info.h;$('fps').textContent=info.fps?info.fps.toFixed(3):'não identificado';
   $('downloadM2v').disabled=false;$('downloadMpg').disabled=false;$('status').className='status good';
-  $('status').textContent='Análise concluída! '+count+' chunks MPCh válidos. O fluxo MPEG-2 foi extraído sem recodificação. Você já pode baixar o vídeo.';
+  $('status').textContent='Análise concluída! '+count+' chunks MPCh válidos extraídos. '+skipped+' trecho(s) com outros identificadores foram pulados ('+Object.entries(skippedTags).map(([t,n])=>t+': '+n).join(', ')+'). O vídeo foi extraído sem recodificação. O áudio não foi incluído neste arquivo.';
  }catch(e){$('status').className='status bad';$('status').textContent='Não foi possível extrair: '+e.message;videoBytes=null}
  finally{$('analyze').disabled=!file}
 });
