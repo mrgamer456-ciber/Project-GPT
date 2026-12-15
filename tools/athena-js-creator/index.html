@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>Athena JS Creator — Project-GPT</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#101a2b;--panel2:#142238;--line:#263a56;--text:#edf5ff;--muted:#9aacc5;--cyan:#55dcff;--blue:#7b9dff;--green:#68e2c0;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% -8%,#2469a433,transparent 38%),var(--bg);color:var(--text);font:14px/1.6 Inter,system-ui,sans-serif}.shell{width:min(1120px,calc(100% - 30px));margin:auto}.top{height:65px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff15}.brand{font-weight:850;text-decoration:none;letter-spacing:-.03em}.brand span{color:var(--cyan)}.back{color:#b8c9e2;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:12px}.hero{padding:38px 0 22px}.tag{color:var(--cyan);font-size:10px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.04;letter-spacing:-.055em;margin:10px 0}.hero p{color:var(--muted);max-width:720px;margin:0}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);gap:15px;align-items:start}.panel{background:linear-gradient(145deg,#142238,#0e192a);border:1px solid var(--line);border-radius:15px;padding:18px;margin-bottom:15px}.panel h2{font-size:17px;margin:0 0 4px}.sub{color:var(--muted);font-size:12px;margin:0 0 15px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:#c6d6ea;font-weight:750}.field input,.field select,.field textarea{width:100%;background:#091321;border:1px solid #30445f;border-radius:9px;color:var(--text);padding:11px;font:inherit;outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan)}textarea{resize:vertical;min-height:290px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace!important;tab-size:4}.row{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid #36516e;border-radius:9px;background:#172a41;color:#eaf6ff;padding:10px 13px;font-weight:800;font-size:12px;cursor:pointer}.btn.primary{background:linear-gradient(100deg,#4bd6f5,#829dff);color:#06111e;border:0}.btn:hover{filter:brightness(1.12)}.status{font-size:12px;color:var(--green);min-height:20px;margin-top:8px}.codehead{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}.codehead small{color:var(--muted)}.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{font-size:11px;color:#b9cbe3;background:#0c1929;border:1px solid #2b405b;padding:5px 9px;border-radius:99px}.guide details{border-top:1px solid #263a56;padding:11px 0}.guide summary{cursor:pointer;font-weight:750;color:#d9e9fa}.guide p,.guide li{color:var(--muted);font-size:12px}.guide pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#081321;border:1px solid #263a56;border-radius:9px;padding:10px;color:#bdeaff;font-size:11px}.hint{border:1px solid #28506a;background:#10283a;border-radius:11px;padding:12px;color:#b9d4e8;font-size:12px}.hint strong{color:#d5f7ff}.answer{white-space:pre-wrap;color:#d6e7f7;background:#091523;border:1px solid #2b405b;border-radius:10px;padding:12px;font-size:12px;min-height:75px}.foot{color:#7187a4;font-size:11px;padding:15px 0 28px;border-top:1px solid #ffffff15;margin-top:10px}a{color:#8edfff}@media(max-width:780px){.layout{grid-template-columns:1fr}.hero{padding-top:28px}textarea{min-height:250px}}
+</style>
+</head>
+<body><div class="shell">
+<header class="top"><a class="brand" href="../../">✳ Project-GPT <span>/ Athena JS</span></a><a class="back" href="../../">← Voltar ao laboratório</a></header>
+<main>
+<section class="hero"><div class="tag">LAB 016 · ATHENAENV · PLAYSTATION 2</div><h1>Athena JS Creator</h1><p>Monte, edite e baixe arquivos JavaScript para AthenaEnv. Comece com um modelo, personalize o código e consulte o guia de comandos sem sair da página.</p></section>
+<div class="layout">
+<section>
+<div class="panel">
+<h2>Gerador de arquivos</h2><p class="sub">Escolha um modelo ou comece em branco. O nome .js é adicionado automaticamente.</p>
+<div class="field"><label for="filename">Nome do arquivo</label><input id="filename" value="main" maxlength="48" placeholder="Ex.: main"></div>
+<div class="field"><label for="template">Modelo inicial</label><select id="template"><option value="main">main.js — aplicativo básico</option><option value="audio">audio.js — reproduzir WAV/OGG</option><option value="screen">screen.js — desenho e texto</option><option value="timer">timer.js — temporizador</option><option value="blank">Arquivo vazio</option></select></div>
+<div class="row"><button class="btn primary" id="generate">Gerar código</button><button class="btn" id="download">↓ Baixar .js</button><button class="btn" id="copy">Copiar código</button></div>
+<div class="status" id="status" aria-live="polite"></div>
+</div>
+<div class="panel">
+<div class="codehead"><div><h2>Editor JavaScript</h2><small>Edite o código livremente antes de baixar.</small></div><span class="chip">.JS</span></div>
+<div class="field"><textarea id="editor" spellcheck="false" aria-label="Editor de código JavaScript"></textarea></div>
+<div class="row"><button class="btn primary" id="check">Verificar estrutura básica</button><button class="btn" id="reset">Restaurar modelo</button></div>
+<div class="status" id="checkstatus" aria-live="polite"></div>
+</div>
+<div class="panel guide">
+<h2>Guia de comandos Athena</h2><p class="sub">Exemplos introdutórios baseados na documentação do AthenaEnv.</p>
+<details open><summary>Loop principal e atualização de tela</summary><p>O loop atualiza o conteúdo continuamente. Screen.flip() apresenta o quadro.</p><pre>const font = new Font("default");
+os.setInterval(() => {
+    Screen.clear();
+    font.print(0, 0, "Ola, Athena!");
+    Screen.flip();
+}, 0);</pre></details>
+<details><summary>Texto com Font</summary><p>Crie uma fonte e imprima texto usando coordenadas X e Y.</p><pre>const font = new Font("default");
+font.print(32, 32, "Meu jogo");</pre></details>
+<details><summary>Áudio WAV e OGG</summary><p>Sound.Stream carrega um arquivo de áudio compatível. Ajuste o caminho para o local real do arquivo no seu projeto.</p><pre>const musica = new Sound.Stream("DATA/musica.ogg");
+musica.loop = true;
+musica.play();
+
+// Ao terminar de usar:
+musica.pause();
+musica.free();</pre></details>
+<details><summary>Temporizadores</summary><p>O módulo os oferece setTimeout, setInterval e funções para cancelar temporizadores.</p><pre>const tarefa = os.setTimeout(() => {
+    console.log("Tempo concluido");
+}, 1000);
+
+// Para cancelar antes:
+// os.clearTimeout(tarefa);</pre></details>
+<details><summary>Metadados do aplicativo</summary><p>O painel padrão do Athena procura uma primeira linha de metadados nesse formato para listar aplicativos.</p><pre>// {"name":"Meu App","author":"Seu nome","version":"1.0","icon":"app.png","file":"main.js"}</pre></details>
+<div class="hint"><strong>Atenção:</strong> os exemplos são para AthenaEnv. Caminhos de arquivos, recursos e compatibilidade dependem da versão e da estrutura instalada no seu PS2. Não confunda APIs do navegador com APIs do Athena.</div>
+</div>
+</section>
+<aside>
+<div class="panel">
+<h2>🤖 Athena AI — Assistente</h2><p class="sub">Explique o que deseja fazer. O assistente guiado sugere uma base e explica os próximos passos.</p>
+<div class="field"><label for="request">O que você quer criar?</label><textarea id="request" style="min-height:105px" placeholder="Ex.: quero tocar uma música OGG em loop..."></textarea></div>
+<button class="btn primary" id="ask">Ajudar a montar meu JS</button>
+<div class="status" id="aistatus" aria-live="polite"></div>
+<div class="answer" id="answer">Descreva sua ideia e eu vou indicar um ponto de partida.</div>
+<div class="row" style="margin-top:10px"><button class="btn" id="useanswer">Usar sugestão no editor</button></div>
+</div>
+<div class="panel">
+<h2>Atalhos</h2><p class="sub">Conceitos úteis para começar.</p><div class="chips"><span class="chip">Screen.clear()</span><span class="chip">Screen.flip()</span><span class="chip">Font()</span><span class="chip">os.setInterval()</span><span class="chip">Sound.Stream()</span><span class="chip">console.log()</span></div>
+</div>
+<div class="hint"><strong>Sobre o assistente:</strong> esta versão usa orientações e modelos locais, sem enviar seus códigos para um servidor. Ela ainda não é um modelo de IA generativa conectado. A conexão com uma IA real exige um serviço seguro no servidor; nunca coloque uma chave privada de API no JavaScript público do site.</div>
+</aside>
+</div>
+</main><footer class="foot">Project-GPT · Athena JS Creator · Ferramenta experimental para criação de scripts.</footer>
+</div>
+<script>
+const templates = {
+main: () => '// {"name":"Meu App","author":"Seu nome","version":"1.0","icon":"app.png","file":"main.js"}\n// Aplicativo inicial para AthenaEnv\nconst font = new Font("default");\nos.setInterval(() => {\n    Screen.clear();\n    font.print(32, 32, "Ola, Athena!");\n    Screen.flip();\n}, 0);\n',
+audio: () => '// audio.js — exemplo de audio para AthenaEnv\n// Coloque o arquivo OGG ou WAV no caminho indicado.\nconst musica = new Sound.Stream("DATA/musica.ogg");\nmusica.loop = true;\nmusica.play();\n\n// Quando nao precisar mais do audio, use:\n// musica.pause();\n// musica.free();\n',
+screen: () => '// screen.js — exemplo de texto na tela\nconst fonte = new Font("default");\nScreen.setParam(Screen.DEPTH_TEST_ENABLE, false);\nos.setInterval(() => {\n    Screen.clear();\n    fonte.print(40, 40, "Meu projeto Athena");\n    Screen.flip();\n}, 0);\n',
+timer: () => '// timer.js — exemplo de temporizador\nconst tarefa = os.setTimeout(() => {\n    console.log("Um segundo passou!");\n}, 1000);\n\n// Para cancelar: os.clearTimeout(tarefa);\n',
+blank: () => '// Meu script AthenaEnv\n'
+};
+const editor=document.getElementById('editor'), filename=document.getElementById('filename'), template=document.getElementById('template');
+let lastSuggestion='';
+function cleanName(v){return (v.trim().replace(/\.js$/i,'').replace(/[^a-zA-Z0-9_-]/g,'_')||'main')+'.js'}
+function setStatus(id,msg){document.getElementById(id).textContent=msg}
+function loadTemplate(){editor.value=templates[template.value]();setStatus('status','Modelo carregado no editor.')}
+document.getElementById('generate').addEventListener('click',loadTemplate);
+document.getElementById('download').addEventListener('click',()=>{const blob=new Blob([editor.value],{type:'text/javascript;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=cleanName(filename.value);document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);setStatus('status','Download preparado: '+cleanName(filename.value));});
+document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(editor.value);setStatus('status','Código copiado!')}catch(e){setStatus('status','Não foi possível copiar automaticamente neste navegador.')}});
+document.getElementById('reset').addEventListener('click',loadTemplate);
+document.getElementById('check').addEventListener('click',()=>{const s=editor.value;let stack=[],pairs={')':'(',']':'[','}':'{'};let quote=null,escape=false,line=1,error='';for(let i=0;i<s.length;i++){let c=s[i];if(c==='\n')line++;if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote=null;continue}if(c==='"'||c==="'"||c==='\x60'){quote=c;continue}if(c==='('||c==='['||c==='{')stack.push({c,line});else if(pairs[c]){let top=stack.pop();if(!top||top.c!==pairs[c]){error='Delimitador inesperado '+c+' na linha '+line+'.';break}}}if(!error&&quote)error='Possível texto sem fechamento: '+quote+'.';if(!error&&stack.length)error='Falta fechar '+stack[stack.length-1].c+' aberto na linha '+stack[stack.length-1].line+'.';setStatus('checkstatus',error?'⚠ '+error:'✓ Delimitadores básicos parecem estar equilibrados. Isso não substitui testar no Athena.')});
+function assistantReply(){const q=document.getElementById('request').value.toLowerCase();let code='',msg='';if(!q.trim()){setStatus('aistatus','Escreva uma ideia primeiro.');return}if(/audio|m[uú]sica|som|ogg|wav/.test(q)){code=templates.audio().replace('DATA/musica.ogg',/wav/.test(q)?'DATA/audio.wav':'DATA/musica.ogg');msg='Para áudio, a base usa Sound.Stream com WAV ou OGG. Confira o caminho do arquivo e mantenha o arquivo de áudio na pasta indicada.'}else if(/texto|fonte|escrever|tela|screen|desenhar/.test(q)){code=templates.screen();msg='Para mostrar texto, use Font e atualize a tela no loop com Screen.clear() e Screen.flip().'}else if(/tempo|timer|esper|atras|delay/.test(q)){code=templates.timer();msg='Para executar uma tarefa depois de um intervalo, use os.setTimeout. Para repetir, consulte os.setInterval.'}else if(/jogo|loop|personagem|movimento|game/.test(q)){code=templates.main();msg='Comece pelo loop principal. Depois adicione controles e lógica usando APIs documentadas da versão do Athena que você usa. Não inventei comandos de controle neste exemplo.'}else{code=templates.main();msg='Ainda não identifiquei uma API específica para esse pedido. Aqui está um ponto de partida básico. Consulte o guia e detalhe o recurso desejado para escolher uma API compatível.'}lastSuggestion=code;document.getElementById('answer').textContent=msg+'\n\nSugestão de código:\n'+code;setStatus('aistatus','Sugestão criada em modo guiado.')}
+document.getElementById('ask').addEventListener('click',assistantReply);
+document.getElementById('useanswer').addEventListener('click',()=>{if(!lastSuggestion){setStatus('aistatus','Peça uma sugestão primeiro.');return}editor.value=lastSuggestion;setStatus('status','Sugestão inserida no editor.')});
+loadTemplate();
+</script></body></html>
