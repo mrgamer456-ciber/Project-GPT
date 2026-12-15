@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18"><title>C++ Creator — Project-GPT</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#101a2b;--line:#263a56;--text:#edf5ff;--muted:#9aacc5;--cyan:#55dcff;--green:#68e2c0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% -8%,#2469a433,transparent 38%),var(--bg);color:var(--text);font:14px/1.6 Inter,system-ui,sans-serif}.shell{width:min(1120px,calc(100% - 30px));margin:auto}.top{height:65px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff15}.brand{font-weight:850;text-decoration:none}.brand span{color:var(--cyan)}.back{color:#b8c9e2;text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:12px}.hero{padding:38px 0 22px}.tag{color:var(--cyan);font-size:10px;font-weight:900;letter-spacing:.16em}.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.04;letter-spacing:-.055em;margin:10px 0}.hero p,.sub{color:var(--muted)}.hero p{max-width:720px;margin:0}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);gap:15px;align-items:start}.panel{background:linear-gradient(145deg,#142238,#0e192a);border:1px solid var(--line);border-radius:15px;padding:18px;margin-bottom:15px}.panel h2{font-size:17px;margin:0 0 4px}.sub{font-size:12px;margin:0 0 15px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:#c6d6ea;font-weight:750}.field input,.field select,.field textarea{width:100%;background:#091321;border:1px solid #30445f;border-radius:9px;color:var(--text);padding:11px;font:inherit;outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan)}textarea{resize:vertical;min-height:330px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace!important;tab-size:4}.row{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid #36516e;border-radius:9px;background:#172a41;color:#eaf6ff;padding:10px 13px;font-weight:800;font-size:12px;cursor:pointer}.btn.primary{background:linear-gradient(100deg,#4bd6f5,#829dff);color:#06111e;border:0}.btn:hover{filter:brightness(1.12)}.status{font-size:12px;color:var(--green);min-height:20px;margin-top:8px}.codehead{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}.codehead small{color:var(--muted)}.chip{font-size:11px;color:#b9cbe3;background:#0c1929;border:1px solid #2b405b;padding:5px 9px;border-radius:99px}.guide details{border-top:1px solid #263a56;padding:11px 0}.guide summary{cursor:pointer;font-weight:750;color:#d9e9fa}.guide p,.guide li{color:var(--muted);font-size:12px}.guide pre,.answer{white-space:pre-wrap;overflow-wrap:anywhere;background:#081321;border:1px solid #263a56;border-radius:9px;padding:10px;color:#bdeaff;font-size:11px}.answer{color:#d6e7f7;min-height:80px;font-size:12px}.hint{border:1px solid #28506a;background:#10283a;border-radius:11px;padding:12px;color:#b9d4e8;font-size:12px}.hint strong{color:#d5f7ff}.foot{color:#7187a4;font-size:11px;padding:15px 0 28px;border-top:1px solid #ffffff15;margin-top:10px}@media(max-width:780px){.layout{grid-template-columns:1fr}.hero{padding-top:28px}textarea{min-height:270px}}
+</style></head><body><div class="shell"><header class="top"><a class="brand" href="../../">✳ Project-GPT <span>/ C++ Creator</span></a><a class="back" href="../../">← Voltar ao laboratório</a></header>
+<main><section class="hero"><div class="tag">LAB 017 · C++ · HOMEbrew</div><h1>C++ Creator</h1><p>Crie arquivos .cpp e .h, comece com modelos para C++ e PS2 homebrew, edite o código e baixe seus arquivos. Tudo localmente no navegador.</p></section>
+<div class="layout"><section>
+<div class="panel"><h2>Gerador de arquivos</h2><p class="sub">Escolha o tipo de arquivo e um modelo inicial.</p>
+<div class="field"><label for="filename">Nome do arquivo</label><input id="filename" value="main" maxlength="48" placeholder="Ex.: main"></div>
+<div class="field"><label for="ext">Extensão</label><select id="ext"><option value="cpp">.cpp — código C++</option><option value="h">.h — cabeçalho C++</option><option value="hpp">.hpp — cabeçalho C++</option></select></div>
+<div class="field"><label for="template">Modelo</label><select id="template"><option value="basic">C++ básico — main()</option><option value="header">Cabeçalho — .h/.hpp</option><option value="ps2">PS2 homebrew — inicialização básica</option><option value="gskit">Projeto GSKit — estrutura inicial</option><option value="blank">Arquivo vazio</option></select></div>
+<div class="row"><button class="btn primary" id="generate">Gerar código</button><button class="btn" id="download">↓ Baixar arquivo</button><button class="btn" id="copy">Copiar código</button></div><div class="status" id="status" aria-live="polite"></div></div>
+<div class="panel"><div class="codehead"><div><h2>Editor C++</h2><small>Edite o código antes de baixar.</small></div><span class="chip">C++</span></div><div class="field"><textarea id="editor" spellcheck="false" aria-label="Editor de código C++"></textarea></div><div class="row"><button class="btn primary" id="check">Verificar estrutura básica</button><button class="btn" id="reset">Restaurar modelo</button></div><div class="status" id="checkstatus" aria-live="polite"></div></div>
+<div class="panel guide"><h2>Guia rápido de C++</h2><p class="sub">Conceitos e exemplos básicos para começar.</p>
+<details open><summary>Estrutura de um programa</summary><pre>#include &lt;iostream&gt;
+
+int main() {
+    std::cout &lt;&lt; "Ola, mundo!\n";
+    return 0;
+}</pre><p>main() é o ponto de entrada. O compilador transforma o código em um executável para a plataforma escolhida.</p></details>
+<details><summary>Variáveis e condições</summary><pre>int pontos = 0;
+if (pontos == 0) {
+    std::cout &lt;&lt; "Comecando!\n";
+}</pre></details>
+<details><summary>Funções</summary><pre>int somar(int a, int b) {
+    return a + b;
+}</pre></details>
+<details><summary>Arquivos .h e .cpp</summary><pre>// jogador.h
+#pragma once
+int obterPontos();
+
+// jogador.cpp
+#include "jogador.h"
+int obterPontos() {
+    return 0;
+}</pre><p>O cabeçalho declara interfaces; o .cpp contém implementações.</p></details>
+<details><summary>PS2 homebrew e GSKit</summary><p>Para compilar para PlayStation 2, é necessário um toolchain PS2SDK e as bibliotecas corretas. Este modelo é apenas um ponto de partida; não adiciona chamadas gráficas inventadas.</p><pre>#include &lt;tamtypes.h&gt;
+#include &lt;kernel.h&gt;
+#include &lt;stdio.h&gt;
+
+int main(int argc, char *argv[]) {
+    (void)argc;
+    (void)argv;
+    printf("Projeto PS2 iniciado!\\n");
+    SleepThread();
+    return 0;
+}</pre><p>Os projetos GSKit precisam incluir e inicializar a biblioteca conforme a versão instalada e o exemplo oficial usado no projeto.</p></details>
+<div class="hint"><strong>Importante:</strong> o criador gera e verifica alguns delimitadores; ele não compila nem garante compatibilidade. Para produzir ELF de PS2, compile com o PS2SDK/toolchain e as bibliotecas correspondentes ao projeto.</div>
+</div></section>
+<aside><div class="panel"><h2>🤖 C++ AI — Assistente</h2><p class="sub">Descreva o que quer programar para receber uma sugestão inicial e explicação.</p>
+<div class="field"><label for="request">O que você quer criar?</label><textarea id="request" style="min-height:105px" placeholder="Ex.: quero uma função que conte os pontos do jogador..."></textarea></div><button class="btn primary" id="ask">Ajudar a montar meu C++</button><div class="status" id="aistatus" aria-live="polite"></div><div class="answer" id="answer">Escreva sua ideia para receber um modelo inicial.</div><div class="row" style="margin-top:10px"><button class="btn" id="useanswer">Usar sugestão no editor</button></div></div>
+<div class="panel"><h2>Atalhos</h2><p class="sub">Elementos frequentes da linguagem.</p><div class="row"><span class="chip">#include</span><span class="chip">int main()</span><span class="chip">std::cout</span><span class="chip">if / else</span><span class="chip">for</span><span class="chip">while</span><span class="chip">class</span><span class="chip">struct</span></div></div>
+<div class="hint"><strong>Sobre o assistente:</strong> esta versão usa modelos e orientações locais; ainda não é uma IA generativa conectada. Uma IA real precisa de um serviço seguro no servidor. Não coloque chaves privadas de API no JavaScript público.</div></aside></div></main><footer class="foot">Project-GPT · C++ Creator · Ferramenta experimental.</footer></div>
+<script>
+const templates={
+basic:()=>'#include <iostream>\n\nint main() {\n    std::cout << "Ola, mundo!\\n";\n    return 0;\n}\n',
+header:()=>'#pragma once\n\n// Declare aqui as funcoes e estruturas do seu projeto.\nint exemplo();\n',
+ps2:()=>'#include <tamtypes.h>\n#include <kernel.h>\n#include <stdio.h>\n\nint main(int argc, char *argv[]) {\n    (void)argc;\n    (void)argv;\n    printf("Projeto PS2 iniciado!\\n");\n    SleepThread();\n    return 0;\n}\n',
+gskit:()=> '// Estrutura inicial para um projeto que usara GSKit.\n// Adicione os includes e a inicializacao conforme a versao\n// do GSKit/PS2SDK e os exemplos oficiais do seu ambiente.\n\nint main(int argc, char *argv[]) {\n    (void)argc;\n    (void)argv;\n\n    // TODO: inicializar o ambiente grafico GSKit.\n    // TODO: executar o loop principal do projeto.\n    // TODO: liberar os recursos antes de sair.\n    return 0;\n}\n',
+blank:()=> '// Meu arquivo C++\n'
+};
+const editor=document.getElementById('editor'),filename=document.getElementById('filename'),ext=document.getElementById('ext'),template=document.getElementById('template');let lastSuggestion='';
+function cleanName(v){return (v.trim().replace(/\.(cpp|h|hpp)$/i,'').replace(/[^a-zA-Z0-9_-]/g,'_')||'main')+'.'+ext.value}
+function status(id,msg){document.getElementById(id).textContent=msg}
+function load(){editor.value=templates[template.value]();status('status','Modelo carregado no editor.')}
+document.getElementById('generate').onclick=load;document.getElementById('reset').onclick=load;
+document.getElementById('download').onclick=()=>{const blob=new Blob([editor.value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=cleanName(filename.value);document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status('status','Download preparado: '+cleanName(filename.value))};
+document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(editor.value);status('status','Código copiado!')}catch(e){status('status','Não foi possível copiar automaticamente neste navegador.')}};
+document.getElementById('check').onclick=()=>{const s=editor.value,stack=[],pairs={')':'(',']':'[','}':'{'},opens='([{';let quote='',escape=false,line=1,error='';for(let i=0;i<s.length;i++){const c=s[i],n=s[i+1];if(c==='\n')line++;if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='"'||c==="'"||c==='\x60'){quote=c;continue}if(c==='/'&&n==='/'){while(i<s.length&&s[i]!=='\n')i++;line++;continue}if(opens.includes(c))stack.push({c,line});else if(pairs[c]){const top=stack.pop();if(!top||top.c!==pairs[c]){error='Delimitador inesperado '+c+' na linha '+line;break}}}if(!error&&stack.length)error='Falta fechar '+stack[stack.length-1].c+' (linha '+stack[stack.length-1].line+')';status('checkstatus',error?'⚠ '+error:'✓ Delimitadores básicos parecem equilibrados. Isso não substitui compilar o projeto.')};
+function help(){const q=document.getElementById('request').value.toLowerCase();if(!q.trim()){status('aistatus','Escreva sua ideia primeiro.');return}let code,msg;if(/ps2|playstation|elf|gskit|gs kit/.test(q)){code=templates.ps2();msg='Para PS2, use o toolchain PS2SDK. Este exemplo é apenas um ponto inicial; confirme os headers e funções disponíveis na sua instalação.'}else if(/fun[cç][aã]o|somar|calcular|pontos|contador/.test(q)){code='int calcular(int valor) {\n    return valor + 1;\n}\n\nint main() {\n    int resultado = calcular(0);\n    return resultado;\n}\n';msg='Aqui está um exemplo simples de função. Troque os valores e nomes para o objetivo do seu programa.'}else if(/texto|ola|mensagem|escrever/.test(q)){code=templates.basic();msg='Este modelo imprime uma mensagem no terminal usando std::cout.'}else{code=templates.basic();msg='Ainda não identifiquei uma estrutura específica. Aqui está um programa C++ básico para você adaptar.'}lastSuggestion=code;document.getElementById('answer').textContent=msg+'\n\nSugestão de código:\n'+code;status('aistatus','Sugestão local criada.')};
+document.getElementById('ask').onclick=help;document.getElementById('useanswer').onclick=()=>{if(!lastSuggestion){status('aistatus','Peça uma sugestão primeiro.');return}editor.value=lastSuggestion;status('status','Sugestão inserida no editor.')};load();
+</script></body></html>
