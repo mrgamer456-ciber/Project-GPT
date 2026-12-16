@@ -30,6 +30,11 @@ jobs:
           ref: ${{ github.event.workflow_run.head_branch || github.ref }}
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Download same-origin FFmpeg UMD loader and worker
+        run: |
+          mkdir -p tools/defjam-mpc-converter/vendor/ffmpeg
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js -o tools/defjam-mpc-converter/vendor/ffmpeg/ffmpeg.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js -o tools/defjam-mpc-converter/vendor/ffmpeg/814.ffmpeg.js
       - name: Upload complete site
         uses: actions/upload-pages-artifact@v3
         with:
