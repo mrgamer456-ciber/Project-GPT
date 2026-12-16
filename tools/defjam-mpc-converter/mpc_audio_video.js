@@ -6,7 +6,7 @@ const known=new Set(["MPCh","SCHl","SCCl","SCDl","SCEl","SCEl","SCCn","SHdr","SE
 const sig=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
 const u32=(v,o)=>v.getUint32(o,true);
 const fmt=n=>n.toLocaleString("pt-BR");
-function reset(){video=audioWav=null;["chunks","audioChunks","skipped","streamSize","resolution","fps"].forEach(k=>$(k).textContent="—");["downloadM2v","downloadMpg","downloadWav","downloadMp4"].forEach(k=>$(k).disabled=true);}
+function reset(){video=audioWav=null;["chunks","audioChunks","skipped","streamSize","resolution","fps"].forEach(k=>$(k).textContent="—");if($("diagnostic"))$("diagnostic").textContent="Nenhum diagnóstico ainda.";["downloadM2v","downloadMpg","downloadWav","downloadMp4"].forEach(k=>$(k).disabled=true);}
 $("file").addEventListener("change",()=>{source=$("file").files[0]||null;base=source?source.name.replace(/\.mpc$/i,""):"cutscene";reset();$("fileName").textContent=source?source.name:"—";$("fileSize").textContent=source?(source.size/1048576).toFixed(2)+" MB":"—";$("analyze").disabled=!source;$("status").className="status";$("status").textContent=source?"Arquivo carregado. Toque em Analisar MPC.":"Aguardando arquivo MPC…";});
 function sequenceInfo(b){for(let i=0;i+8<b.length;i++)if(b[i]===0&&b[i+1]===0&&b[i+2]===1&&b[i+3]===0xb3){let w=(b[i+4]<<4)|(b[i+5]>>4),h=((b[i+5]&15)<<8)|b[i+6],r=b[i+7]&15;const rates={1:24000/1001,2:24,3:25,4:30000/1001,5:30,6:50,7:60000/1001,8:60};return{w,h,fps:rates[r]||29.97};}return null;}
 function readContainer(b){
@@ -40,6 +40,17 @@ function decodeNibble(bytes,offset,samples,history){
  const c1=[0,240,460,392],c2=[0,0,-208,-220],frames=Math.ceil(samples/28);
  for(let f=0;f<frames;f++){if(offset+15>bytes.length)throw Error("Dados EA ADPCM incompletos.");const head=bytes[offset++],pred=head>>4,shift=head&15;if(pred>3||shift>12)throw Error("Parâmetro EA ADPCM inválido.");for(let j=0;j<28&&pos<samples;j++){const v=bytes[offset+(j>>1)],n=(j&1)?v&15:v>>4,s=n<8?n:n-16,expanded=(s<<28)>>(shift+8),decoded=Math.max(-32768,Math.min(32767,(expanded+c1[pred]*h1+c2[pred]*h2+128)>>8));out[pos++]=decoded/32768;h2=h1;h1=decoded;}offset+=14;}
  return out;
+}
+function audioDiagnostics(sections){
+ return sections.slice(0,3).map((s,index)=>{
+  const v=new DataView(s.buffer,s.byteOffset,s.byteLength),size=s.length>=8?u32(v,4):0;
+  const sigs=["PATl","TMpl","PT","GSTR","SCCl","SCDl","SCEl"];
+  const found=[];
+  for(const name of sigs){let from=0,pos;while((pos=String.fromCharCode(...s.subarray(from,Math.min(from+4,s.length)))&&false)){}}
+  for(let i=0;i+4<=Math.min(s.length,512);i++){const id=sig(s,i);if(sigs.includes(id))found.push(id+"@0x"+i.toString(16));}
+  const bytes=Array.from(s.subarray(0,Math.min(160,s.length)),x=>x.toString(16).padStart(2,"0")).join(" ");
+  return "Seção "+(index+1)+" | bytes="+s.length+" | SCHl.size="+size+" | marcadores: "+(found.join(", ")||"nenhum")+"\\nHEX inicial: "+bytes;
+ }).join("\\n\\n");
 }
 function readSCHlRate(section){
  const v=new DataView(section.buffer,section.byteOffset,section.byteLength);
@@ -108,10 +119,10 @@ $("analyze").addEventListener("click",async()=>{
    let decoded=[];for(const section of parsed.audioSections){const d=decodeSection(section);if(d){decoded.push(d);audioCount++;}}
    if(decoded.length){const samples=decoded.reduce((n,d)=>n+d.samples,0),L=new Float32Array(samples),R=new Float32Array(samples);at=0;for(const d of decoded){L.set(d.L,at);R.set(d.R,at);at+=d.samples;}const rate=decoded[0].rate;if(decoded.some(d=>d.rate!==rate))throw Error("As seções de áudio têm frequências diferentes; exportação única interrompida para evitar mudança de tom.");audioWav=wavBlob(L,R,rate);}
   }
-  $("chunks").textContent=fmt(vparts.length);$("audioChunks").textContent=fmt(audioCount);$("skipped").textContent=fmt(Object.values(parsed.other).reduce((a,b)=>a+b,0));$("streamSize").textContent=(total/1048576).toFixed(2)+" MB";$("resolution").textContent=info.w+" × "+info.h;$("fps").textContent=info.fps.toFixed(3);
+  $("audioChunks").textContent=fmt(audioCount);
   $("downloadM2v").disabled=false;$("downloadMpg").disabled=false;$("downloadWav").disabled=!audioWav;$("downloadMp4").disabled=!(audioWav&&video);
   $("status").className="status good";$("status").textContent="Análise concluída: "+vparts.length+" blocos de vídeo e "+audioCount+" seções de áudio EA-XA decodificadas. "+(audioWav?"Áudio original pronto em WAV.":"Não foi encontrado áudio EA-XA compatível neste MPC.")+" Vídeo: "+info.w+"×"+info.h+" a "+info.fps.toFixed(3)+" fps.";
- }catch(e){video=audioWav=null;$("status").className="status bad";$("status").textContent="Falha na leitura: "+e.message;}
+ }catch(e){audioWav=null;if(video&&video.length){$("downloadM2v").disabled=false;$("downloadMpg").disabled=false;const info=sequenceInfo(video);$("status").className="status bad";$("status").textContent="O vídeo foi lido, mas o áudio falhou: "+e.message+"\\nVocê já pode baixar o M2V/MPG. O diagnóstico abaixo mostra os bytes reais do SCHl para corrigirmos o leitor.";}else{$("status").className="status bad";$("status").textContent="Falha na leitura: "+e.message;}if($("diagnostic"))$("diagnostic").textContent=parsed&&parsed.audioSections.length?audioDiagnostics(parsed.audioSections):"Nenhuma seção SCHl foi encontrada. Verifique se o arquivo tem blocos de áudio SCHl.";
  finally{$("analyze").disabled=!source;}
 });
 $("downloadM2v").onclick=()=>video&&save(new Blob([video],{type:"video/mpeg"}),base+"_video.m2v");
