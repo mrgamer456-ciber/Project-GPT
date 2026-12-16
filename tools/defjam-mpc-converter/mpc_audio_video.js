@@ -162,7 +162,7 @@ $("downloadMp4").onclick=async()=>{
  try{
   $("status").textContent="Carregando o motor MP4 (requer internet e memória livre)…";
   if(!ffmpeg){
-   if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
+   if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="./vendor/ffmpeg/ffmpeg.js?v=20261216-mpcav11";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
    await ffmpegScriptPromise;
    const baseURL="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
    const toBlobURL=async(url,type)=>{const response=await fetch(url);if(!response.ok)throw Error("Falha ao baixar componente FFmpeg: "+response.status);return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));};
