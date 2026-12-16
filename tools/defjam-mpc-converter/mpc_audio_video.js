@@ -164,10 +164,9 @@ $("downloadMp4").onclick=async()=>{
   if(!ffmpeg){
    if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="./vendor/ffmpeg/ffmpeg.js?v=20261216-mpcav11";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
    await ffmpegScriptPromise;
-   const baseURL="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
-   const toBlobURL=async(url,type)=>{const response=await fetch(url);if(!response.ok)throw Error("Falha ao baixar componente FFmpeg: "+response.status);return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));};
-   const coreURL=await toBlobURL(baseURL+"/ffmpeg-core.js","text/javascript");
-   const wasmURL=await toBlobURL(baseURL+"/ffmpeg-core.wasm","application/wasm");
+   const baseURL="./vendor/ffmpeg/";
+   const coreURL=baseURL+"ffmpeg-core.js";
+   const wasmURL=baseURL+"ffmpeg-core.wasm";
    const F=window.FFmpegWASM&&window.FFmpegWASM.FFmpeg;
    if(!F)throw Error("A versão compatível do FFmpeg não foi inicializada.");
    ffmpeg=new F();
