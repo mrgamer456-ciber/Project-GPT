@@ -35,6 +35,8 @@ jobs:
           mkdir -p tools/defjam-mpc-converter/vendor/ffmpeg
           curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js -o tools/defjam-mpc-converter/vendor/ffmpeg/ffmpeg.js
           curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js -o tools/defjam-mpc-converter/vendor/ffmpeg/814.ffmpeg.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js -o tools/defjam-mpc-converter/vendor/ffmpeg/ffmpeg-core.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm -o tools/defjam-mpc-converter/vendor/ffmpeg/ffmpeg-core.wasm
       - name: Upload complete site
         uses: actions/upload-pages-artifact@v3
         with:
