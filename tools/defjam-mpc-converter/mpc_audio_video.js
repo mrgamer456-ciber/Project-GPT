@@ -112,8 +112,8 @@ function readSCHlRate(section){
  }
  return null;
 }
-function decodeSection(section){
- const v=new DataView(section.buffer,section.byteOffset,section.byteLength);let left=[],right=[],total=0,rate=readSCHlRate(section);
+function decodeSection(section,inheritedRate=null){
+ const v=new DataView(section.buffer,section.byteOffset,section.byteLength);let left=[],right=[],total=0,rate=readSCHlRate(section)||inheritedRate;
  let p=0,found=false;
  while(p+8<=section.length){const id=sig(section,p),size=u32(v,p+4);if(size<8||p+size>section.length)throw Error("Chunk EA com tamanho inválido.");if(id==="SCDl"){if(size<28)throw Error("SCDl curto demais.");const samples=u32(v,p+8),rightOffset=u32(v,p+16);if(rightOffset<4||20+rightOffset>size)throw Error("Offsets de canal EA inválidos.");const rStart=p+20+rightOffset,lHist=[v.getInt16(p+20,true),v.getInt16(p+22,true)],rHist=[v.getInt16(rStart,true),v.getInt16(rStart+2,true)];left.push(decodeNibble(section,p+24,samples,lHist));right.push(decodeNibble(section,rStart+4,samples,rHist));total+=samples;found=true;}p+=size;if(id==="SCEl")break;}
  if(!found)return null;
@@ -136,7 +136,16 @@ $("analyze").addEventListener("click",async()=>{
   const info=sequenceInfo(video);if(!info)throw Error("MPCh localizado, mas não encontrei cabeçalho de sequência MPEG-2.");fps=info.fps;
   let audioCount=0;
   if(parsed.audioSections.length){
-   let decoded=[];for(const section of parsed.audioSections){const d=decodeSection(section);if(d){decoded.push(d);audioCount++;}}
+   let decoded=[],currentRate=null;
+   for(const section of parsed.audioSections){
+    // Chunks EA podem ser separados por MPCh; conserva a taxa do SCHl até o SCDl.
+    if(sig(section,0)==="SCHl"){
+     const foundRate=readSCHlRate(section);
+     if(foundRate)currentRate=foundRate;
+    }
+    const d=decodeSection(section,currentRate);
+    if(d){decoded.push(d);audioCount++;}
+   }
    if(decoded.length){const samples=decoded.reduce((n,d)=>n+d.samples,0),L=new Float32Array(samples),R=new Float32Array(samples);at=0;for(const d of decoded){L.set(d.L,at);R.set(d.R,at);at+=d.samples;}const rate=decoded[0].rate;if(decoded.some(d=>d.rate!==rate))throw Error("As seções de áudio têm frequências diferentes; exportação única interrompida para evitar mudança de tom.");audioWav=wavBlob(L,R,rate);}
   }
   $("audioChunks").textContent=fmt(audioCount);
