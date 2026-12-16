@@ -46,7 +46,6 @@ function audioDiagnostics(sections){
   const v=new DataView(s.buffer,s.byteOffset,s.byteLength),size=s.length>=8?u32(v,4):0;
   const sigs=["PATl","TMpl","PT","GSTR","SCCl","SCDl","SCEl"];
   const found=[];
-  for(const name of sigs){let from=0,pos;while((pos=String.fromCharCode(...s.subarray(from,Math.min(from+4,s.length)))&&false)){}}
   for(let i=0;i+4<=Math.min(s.length,512);i++){const id=sig(s,i);if(sigs.includes(id))found.push(id+"@0x"+i.toString(16));}
   const bytes=Array.from(s.subarray(0,Math.min(160,s.length)),x=>x.toString(16).padStart(2,"0")).join(" ");
   return "Seção "+(index+1)+" | bytes="+s.length+" | SCHl.size="+size+" | marcadores: "+(found.join(", ")||"nenhum")+"\\nHEX inicial: "+bytes;
