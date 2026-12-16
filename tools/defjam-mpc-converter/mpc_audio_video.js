@@ -109,8 +109,9 @@ function wavBlob(L,R,rate){
 function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $("analyze").addEventListener("click",async()=>{
  if(!source)return;reset();$("analyze").disabled=true;$("status").className="status";$("status").textContent="Analisando contêiner MPC, vídeo e áudio EA…";
+ let parsed=null;
  try{
-  const b=new Uint8Array(await source.arrayBuffer()),parsed=readContainer(b),vparts=parsed.videos;
+  const b=new Uint8Array(await source.arrayBuffer());parsed=readContainer(b);const vparts=parsed.videos;
   const total=vparts.reduce((n,x)=>n+x.length,0);video=new Uint8Array(total);let at=0;for(const x of vparts){video.set(x,at);at+=x.length;}
   const info=sequenceInfo(video);if(!info)throw Error("MPCh localizado, mas não encontrei cabeçalho de sequência MPEG-2.");fps=info.fps;
   let audioCount=0;
@@ -122,7 +123,7 @@ $("analyze").addEventListener("click",async()=>{
   $("downloadM2v").disabled=false;$("downloadMpg").disabled=false;$("downloadWav").disabled=!audioWav;$("downloadMp4").disabled=!(audioWav&&video);
   $("status").className="status good";$("status").textContent="Análise concluída: "+vparts.length+" blocos de vídeo e "+audioCount+" seções de áudio EA-XA decodificadas. "+(audioWav?"Áudio original pronto em WAV.":"Não foi encontrado áudio EA-XA compatível neste MPC.")+" Vídeo: "+info.w+"×"+info.h+" a "+info.fps.toFixed(3)+" fps.";
  }catch(e){audioWav=null;if(video&&video.length){$("downloadM2v").disabled=false;$("downloadMpg").disabled=false;const info=sequenceInfo(video);$("status").className="status bad";$("status").textContent="O vídeo foi lido, mas o áudio falhou: "+e.message+"\\nVocê já pode baixar o M2V/MPG. O diagnóstico abaixo mostra os bytes reais do SCHl para corrigirmos o leitor.";}else{$("status").className="status bad";$("status").textContent="Falha na leitura: "+e.message;}if($("diagnostic"))$("diagnostic").textContent=parsed&&parsed.audioSections.length?audioDiagnostics(parsed.audioSections):"Nenhuma seção SCHl foi encontrada. Verifique se o arquivo tem blocos de áudio SCHl.";
- finally{$("analyze").disabled=!source;}
+ }finally{$("analyze").disabled=!source;}
 });
 $("downloadM2v").onclick=()=>video&&save(new Blob([video],{type:"video/mpeg"}),base+"_video.m2v");
 $("downloadMpg").onclick=()=>video&&save(new Blob([video],{type:"video/mpeg"}),base+"_video.mpg");
