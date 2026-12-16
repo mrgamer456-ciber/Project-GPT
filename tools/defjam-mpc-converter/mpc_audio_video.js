@@ -46,25 +46,32 @@ function readSCHlRate(section){
  if(section.length<12||sig(section,0)!=="SCHl")return null;
  const size=u32(v,4),end=Math.min(section.length,size);
  if(end<12)return null;
- // SCHl usa patches TLV depois do identificador de plataforma:
- // PT\\0\\0 + platform (4 bytes), ou GSTR + palavra de configuração (8 bytes).
- let p=8,platform="";
- const marker=sig(section,p);
- if(marker==="GSTR"){platform="GSTR";p+=8;}
- else if(marker==="PT\0\0"){platform="PT";p+=4;}
- else if(p+8<=end&&sig(section,p+4)==="PT\0\0"){platform="PT (com prefixo)";p+=8;}
- else return null;
+ // Alguns arquivos EA antigos usam PATl + TMpl em vez do patch PT/GSTR.
+ // TMpl guarda a frequência como uint16 little-endian no offset +0x0A.
+ for(let i=8;i+14<=end;i++){
+  if(sig(section,i)==="TMpl"){
+   const rate=v.getUint16(i+10,true);
+   if(rate>=8000&&rate<=96000)return rate;
+  }
+ }
+ // Cabeçalho PT: PT\x01\x00 ou PT\x00\x00. Em streams PS1 pode haver
+ // uma palavra de stream de 4 bytes antes do marcador PT.
+ let p=-1;
+ if(sig(section,8)==="GSTR")p=16;
+ else if(section[8]===0x50&&section[9]===0x54&&section[10]===0x01&&section[11]===0x00)p=12;
+ else if(section[8]===0x50&&section[9]===0x54&&section[10]===0x00&&section[11]===0x00)p=12;
+ else if(end>=16&&section[12]===0x50&&section[13]===0x54&&
+         ((section[14]===0x01&&section[15]===0x00)||(section[14]===0x00&&section[15]===0x00)))p=16;
+ if(p<0)return null;
  while(p<end){
   const tag=section[p++];
-  if(tag===0xFF)break; // fim do cabeçalho
-  if(tag===0xFC||tag===0xFD||tag===0xFE)continue; // marcadores sem payload
+  if(tag===0xFF||tag===0x8A)break;
+  if(tag===0xFC||tag===0xFD||tag===0xFE)continue;
   if(p>=end)break;
-  const len=section[p++];
+  let len=section[p++];
   if(len===0xFF){
    if(p+4>end)break;
-   const extended=v.getUint32(p,false);p+=4;
-   if(p+extended>end)break;
-   p+=extended;continue;
+   len=v.getUint32(p,false);p+=4;
   }
   if(p+len>end)break;
   if(tag===0x84&&len>=1&&len<=4){
