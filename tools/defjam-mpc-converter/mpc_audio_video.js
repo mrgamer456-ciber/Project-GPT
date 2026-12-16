@@ -13,21 +13,23 @@ function readContainer(b){
  const view=new DataView(b.buffer,b.byteOffset,b.byteLength),videos=[],audioSections=[],other={};let p=0,guard=0;
  while(p+8<=b.length&&guard++<200000){
   const id=sig(b,p),size=u32(view,p+4);
-  if(!known.has(id)){throw Error("Identificador inesperado \""+id+"\" no offset 0x"+p.toString(16)+". Não vou adivinhar o tamanho desse bloco.");}
   if(size<8||p+size>b.length)throw Error("Tamanho inválido no bloco "+id+" no offset 0x"+p.toString(16)+".");
-  if(id==="MPCh"){const payload=b.subarray(p+8,p+size);if(!payload.length)throw Error("Bloco MPCh vazio.");videos.push(payload);}
-  else if(id==="SCHl"){
-   let q=p,done=false;
-   while(q+8<=p+size){
-    const sub=sig(b,q),subSize=u32(view,q+4);
-    if(!["SCHl","SCCl","SCDl","SCEl"].includes(sub)||subSize<8||q+subSize>p+size)throw Error("Estrutura interna SCHl inválida no offset 0x"+q.toString(16)+".");
-    q+=subSize;if(sub==="SCEl"){done=true;break;}
+  if(id==="MPCh"){
+   const payload=b.subarray(p+8,p+size);if(!payload.length)throw Error("Bloco MPCh vazio.");videos.push(payload);p+=size;continue;
+  }
+  if(id==="SCHl"){
+   const sectionStart=p;let ended=false;
+   while(p+8<=b.length){
+    const sub=sig(b,p),subSize=u32(view,p+4);
+    if(subSize<8||p+subSize>b.length)throw Error("Chunk de áudio "+sub+" inválido no offset 0x"+p.toString(16)+".");
+    if(!["SCHl","SCCl","SCDl","SCEl"].includes(sub))throw Error("Chunk inesperado "+sub+" dentro da seção de áudio no offset 0x"+p.toString(16)+".");
+    p+=subSize;
+    if(sub==="SCEl"){ended=true;break;}
    }
-   if(!done)throw Error("Seção SCHl sem SCEl.");
-   audioSections.push(b.slice(p,q));
-   p=q;continue;
-  }else{other[id]=(other[id]||0)+1;}
-  p+=size;
+   if(!ended)throw Error("Seção SCHl sem SCEl.");
+   audioSections.push(b.slice(sectionStart,p));continue;
+  }
+  other[id]=(other[id]||0)+1;p+=size;
  }
  if(!videos.length)throw Error("Nenhum bloco MPCh encontrado.");
  if(p<b.length){for(let i=p;i<b.length;i++)if(b[i]!==0)throw Error("Dados finais não reconhecidos no offset 0x"+i.toString(16)+".");}
