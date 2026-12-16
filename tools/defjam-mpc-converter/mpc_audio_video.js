@@ -17,16 +17,16 @@ function readContainer(b){
   if(id==="MPCh"){
    const payload=b.subarray(p+8,p+size);if(!payload.length)throw Error("Bloco MPCh vazio.");videos.push(payload);p+=size;continue;
   }
-  if(id==="SCHl"){
-   const sectionStart=p;let ended=false;
-   while(p+8<=b.length){
+  if(["SCHl","SCCl","SCDl","SCEl"].includes(id)){
+   // Alguns MPC armazenam os blocos EA como chunks irmãos no nível principal,
+   // não como subchunks encapsulados dentro de SCHl. Agrupamos a sequência contígua.
+   const sectionStart=p;
+   while(p+8<=b.length&&["SCHl","SCCl","SCDl","SCEl"].includes(sig(b,p))){
     const sub=sig(b,p),subSize=u32(view,p+4);
     if(subSize<8||p+subSize>b.length)throw Error("Chunk de áudio "+sub+" inválido no offset 0x"+p.toString(16)+".");
-    if(!["SCHl","SCCl","SCDl","SCEl"].includes(sub))throw Error("Chunk inesperado "+sub+" dentro da seção de áudio no offset 0x"+p.toString(16)+".");
     p+=subSize;
-    if(sub==="SCEl"){ended=true;break;}
+    if(sub==="SCEl")break;
    }
-   if(!ended)throw Error("Seção SCHl sem SCEl.");
    audioSections.push(b.slice(sectionStart,p));continue;
   }
   other[id]=(other[id]||0)+1;p+=size;
