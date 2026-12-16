@@ -43,26 +43,35 @@ function decodeNibble(bytes,offset,samples,history){
 }
 function readSCHlRate(section){
  const v=new DataView(section.buffer,section.byteOffset,section.byteLength);
- if(section.length<8||sig(section,0)!=="SCHl")return null;
- const size=u32(v,4),end=Math.min(section.length,8+size-8);
- let start=8;
- for(let i=8;i<Math.min(end,32);i++)if(section[i]===0xFD){start=i+1;break;}
- for(let p=start;p+2<=end;){
+ if(section.length<12||sig(section,0)!=="SCHl")return null;
+ const size=u32(v,4),end=Math.min(section.length,size);
+ if(end<12)return null;
+ // SCHl usa patches TLV depois do identificador de plataforma:
+ // PT\\0\\0 + platform (4 bytes), ou GSTR + palavra de configuração (8 bytes).
+ let p=8,platform="";
+ const marker=sig(section,p);
+ if(marker==="GSTR"){platform="GSTR";p+=8;}
+ else if(marker==="PT\0\0"){platform="PT";p+=4;}
+ else if(p+8<=end&&sig(section,p+4)==="PT\0\0"){platform="PT (com prefixo)";p+=8;}
+ else return null;
+ while(p<end){
   const tag=section[p++];
-  if(tag===0xFF)break;
-  if(tag===0xFC||tag===0xFD||tag===0xFE)continue;
-  const len=section[p++];if(!len||p+len>end)break;
-  if(tag===0x84&&(len===2||len===4)){
+  if(tag===0xFF)break; // fim do cabeçalho
+  if(tag===0xFC||tag===0xFD||tag===0xFE)continue; // marcadores sem payload
+  if(p>=end)break;
+  const len=section[p++];
+  if(len===0xFF){
+   if(p+4>end)break;
+   const extended=v.getUint32(p,false);p+=4;
+   if(p+extended>end)break;
+   p+=extended;continue;
+  }
+  if(p+len>end)break;
+  if(tag===0x84&&len>=1&&len<=4){
    let rate=0;for(let i=0;i<len;i++)rate=rate*256+section[p+i];
    if(rate>=8000&&rate<=96000)return rate;
   }
   p+=len;
- }
- for(let p=8;p+4<=end;p++)if(section[p]===0x84){
-  const len=section[p+1];if((len===2||len===4)&&p+2+len<=end){
-   let rate=0;for(let i=0;i<len;i++)rate=rate*256+section[p+2+i];
-   if(rate>=8000&&rate<=96000)return rate;
-  }
  }
  return null;
 }
