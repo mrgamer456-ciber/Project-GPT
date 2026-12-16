@@ -90,6 +90,15 @@ function readSCHlRate(section){
   }
   p+=len;
  }
+ // Fallback for EA PT headers with escaped marker bytes (for example FD 80).
+ // The SCHl diagnostic can contain a valid 0x84, length 3, big-endian rate
+ // even when the generic TLV walk loses alignment on an escape sequence.
+ for(let i=12;i+5<=end;i++){
+  if(section[i]===0x84&&section[i+1]===0x03){
+   const rate=(section[i+2]<<16)|(section[i+3]<<8)|section[i+4];
+   if(rate>=8000&&rate<=96000)return rate;
+  }
+ }
  return null;
 }
 function decodeSection(section){
