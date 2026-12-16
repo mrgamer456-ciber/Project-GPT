@@ -72,7 +72,18 @@ function readSCHlRate(section){
  else if(section[8]===0x50&&section[9]===0x54&&section[10]===0x00&&section[11]===0x00)p=12;
  else if(end>=16&&section[12]===0x50&&section[13]===0x54&&
          ((section[14]===0x01&&section[15]===0x00)||(section[14]===0x00&&section[15]===0x00)))p=16;
- if(p<0)return null;
+ // Fallback antes de desistir: alguns cabeçalhos usam PT 05 00 e
+ // escapes EA que o parser TLV genérico não interpreta como tags comuns.
+ // No arquivo de teste, 84 03 00 AC 44 representa 44.100 Hz.
+ if(p<0){
+  for(let i=12;i+5<=end;i++){
+   if(section[i]===0x84&&section[i+1]===0x03){
+    const rate=(section[i+2]<<16)|(section[i+3]<<8)|section[i+4];
+    if(rate>=8000&&rate<=96000)return rate;
+   }
+  }
+  return null;
+ }
  while(p<end){
   const tag=section[p++];
   if(tag===0xFF||tag===0x8A)break;
