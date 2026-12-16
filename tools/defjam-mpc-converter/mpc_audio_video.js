@@ -1,7 +1,7 @@
 /* MPC container reader + EA SCHl/SCDl decoder for Project-GPT. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-let source=null,video=null,audioWav=null,base="cutscene",fps=29.97,ffmpeg=null;
+let source=null,video=null,audioWav=null,base="cutscene",fps=29.97,ffmpeg=null,ffmpegScriptPromise=null;
 const known=new Set(["MPCh","SCHl","SCCl","SCDl","SCEl","SCEl","SCCn","SHdr","SEND","SBlk"]);
 const sig=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
 const u32=(v,o)=>v.getUint32(o,true);
@@ -41,11 +41,38 @@ function decodeNibble(bytes,offset,samples,history){
  for(let f=0;f<frames;f++){if(offset+15>bytes.length)throw Error("Dados EA ADPCM incompletos.");const head=bytes[offset++],pred=head>>4,shift=head&15;if(pred>3||shift>12)throw Error("Parâmetro EA ADPCM inválido.");for(let j=0;j<28&&pos<samples;j++){const v=bytes[offset+(j>>1)],n=(j&1)?v&15:v>>4,s=n<8?n:n-16,expanded=(s<<28)>>(shift+8),decoded=Math.max(-32768,Math.min(32767,(expanded+c1[pred]*h1+c2[pred]*h2+128)>>8));out[pos++]=decoded/32768;h2=h1;h1=decoded;}offset+=14;}
  return out;
 }
+function readSCHlRate(section){
+ const v=new DataView(section.buffer,section.byteOffset,section.byteLength);
+ if(section.length<8||sig(section,0)!=="SCHl")return null;
+ const size=u32(v,4),end=Math.min(section.length,8+size-8);
+ let start=8;
+ for(let i=8;i<Math.min(end,32);i++)if(section[i]===0xFD){start=i+1;break;}
+ for(let p=start;p+2<=end;){
+  const tag=section[p++];
+  if(tag===0xFF)break;
+  if(tag===0xFC||tag===0xFD||tag===0xFE)continue;
+  const len=section[p++];if(!len||p+len>end)break;
+  if(tag===0x84&&(len===2||len===4)){
+   let rate=0;for(let i=0;i<len;i++)rate=rate*256+section[p+i];
+   if(rate>=8000&&rate<=96000)return rate;
+  }
+  p+=len;
+ }
+ for(let p=8;p+4<=end;p++)if(section[p]===0x84){
+  const len=section[p+1];if((len===2||len===4)&&p+2+len<=end){
+   let rate=0;for(let i=0;i<len;i++)rate=rate*256+section[p+2+i];
+   if(rate>=8000&&rate<=96000)return rate;
+  }
+ }
+ return null;
+}
 function decodeSection(section){
- const v=new DataView(section.buffer,section.byteOffset,section.byteLength);let left=[],right=[],total=0;
+ const v=new DataView(section.buffer,section.byteOffset,section.byteLength);let left=[],right=[],total=0,rate=readSCHlRate(section);
  let p=0,found=false;
  while(p+8<=section.length){const id=sig(section,p),size=u32(v,p+4);if(size<8||p+size>section.length)throw Error("Chunk EA com tamanho inválido.");if(id==="SCDl"){if(size<28)throw Error("SCDl curto demais.");const samples=u32(v,p+8),rightOffset=u32(v,p+16);if(rightOffset<4||20+rightOffset>size)throw Error("Offsets de canal EA inválidos.");const rStart=p+20+rightOffset,lHist=[v.getInt16(p+20,true),v.getInt16(p+22,true)],rHist=[v.getInt16(rStart,true),v.getInt16(rStart+2,true)];left.push(decodeNibble(section,p+24,samples,lHist));right.push(decodeNibble(section,rStart+4,samples,rHist));total+=samples;found=true;}p+=size;if(id==="SCEl")break;}
- if(!found)return null;const L=new Float32Array(total),R=new Float32Array(total);let at=0;for(let i=0;i<left.length;i++){L.set(left[i],at);R.set(right[i],at);at+=left[i].length;}return{L,R,samples:total,rate:36000};
+ if(!found)return null;
+ if(!rate)throw Error("O cabeçalho SCHl não informou a frequência original (tag 0x84). Não vou exportar WAV com tom incorreto.");
+ const L=new Float32Array(total),R=new Float32Array(total);let at=0;for(let i=0;i<left.length;i++){L.set(left[i],at);R.set(right[i],at);at+=left[i].length;}return{L,R,samples:total,rate};
 }
 function wavBlob(L,R,rate){
  const ch=2,frames=L.length,ab=new ArrayBuffer(44+frames*4),v=new DataView(ab),put=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
@@ -63,7 +90,7 @@ $("analyze").addEventListener("click",async()=>{
   let audioCount=0;
   if(parsed.audioSections.length){
    let decoded=[];for(const section of parsed.audioSections){const d=decodeSection(section);if(d){decoded.push(d);audioCount++;}}
-   if(decoded.length){const samples=decoded.reduce((n,d)=>n+d.samples,0),L=new Float32Array(samples),R=new Float32Array(samples);at=0;for(const d of decoded){L.set(d.L,at);R.set(d.R,at);at+=d.samples;}audioWav=wavBlob(L,R,36000);}
+   if(decoded.length){const samples=decoded.reduce((n,d)=>n+d.samples,0),L=new Float32Array(samples),R=new Float32Array(samples);at=0;for(const d of decoded){L.set(d.L,at);R.set(d.R,at);at+=d.samples;}const rate=decoded[0].rate;if(decoded.some(d=>d.rate!==rate))throw Error("As seções de áudio têm frequências diferentes; exportação única interrompida para evitar mudança de tom.");audioWav=wavBlob(L,R,rate);}
   }
   $("chunks").textContent=fmt(vparts.length);$("audioChunks").textContent=fmt(audioCount);$("skipped").textContent=fmt(Object.values(parsed.other).reduce((a,b)=>a+b,0));$("streamSize").textContent=(total/1048576).toFixed(2)+" MB";$("resolution").textContent=info.w+" × "+info.h;$("fps").textContent=info.fps.toFixed(3);
   $("downloadM2v").disabled=false;$("downloadMpg").disabled=false;$("downloadWav").disabled=!audioWav;$("downloadMp4").disabled=!(audioWav&&video);
@@ -78,13 +105,25 @@ $("downloadMp4").onclick=async()=>{
  if(!video||!audioWav)return;const btn=$("downloadMp4");btn.disabled=true;
  try{
   $("status").textContent="Carregando o motor MP4 (requer internet e memória livre)…";
-  if(!ffmpeg){const script=document.createElement("script");script.src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js";await new Promise((ok,no)=>{script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar FFmpeg do CDN."));document.head.append(script);});ffmpeg=FFmpeg.createFFmpeg({log:false,corePath:"https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"});await ffmpeg.load();}
-  const v=new Uint8Array(video),w=new Uint8Array(await audioWav.arrayBuffer());ffmpeg.FS("writeFile","input.m2v",v);ffmpeg.FS("writeFile","audio.wav",w);
+  if(!ffmpeg){
+   if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
+   await ffmpegScriptPromise;
+   const baseURL="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
+   const toBlobURL=async(url,type)=>{const response=await fetch(url);if(!response.ok)throw Error("Falha ao baixar componente FFmpeg: "+response.status);return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));};
+   const coreURL=await toBlobURL(baseURL+"/ffmpeg-core.js","text/javascript");
+   const wasmURL=await toBlobURL(baseURL+"/ffmpeg-core.wasm","application/wasm");
+   const F=window.FFmpegWASM&&window.FFmpegWASM.FFmpeg;
+   if(!F)throw Error("A versão compatível do FFmpeg não foi inicializada.");
+   ffmpeg=new F();
+   ffmpeg.on("progress",({progress})=>{$("status").textContent="Gerando MP4… "+Math.max(0,Math.min(100,Math.round(progress*100)))+"%";});
+   await ffmpeg.load({coreURL,wasmURL});
+  }
+  const v=new Uint8Array(video),w=new Uint8Array(await audioWav.arrayBuffer());
+  await ffmpeg.writeFile("input.m2v",v);await ffmpeg.writeFile("audio.wav",w);
   $("status").textContent="Muxando vídeo e áudio original…";
-  ffmpeg.setProgress(({ratio})=>{$("status").textContent="Gerando MP4… "+Math.max(0,Math.min(100,Math.round(ratio*100)))+"%";});
-  await ffmpeg.run("-y","-r",String(fps),"-i","input.m2v","-i","audio.wav","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","output.mp4");
-  const out=ffmpeg.FS("readFile","output.mp4");save(new Blob([out.buffer],{type:"video/mp4"}),base+"_com_audio.mp4");$("status").className="status good";$("status").textContent="MP4 gerado com o vídeo e o áudio original extraídos do MPC.";
-  for(const f of ["input.m2v","audio.wav","output.mp4"])try{ffmpeg.FS("unlink",f);}catch(_){}
+  await ffmpeg.exec(["-y","-r",String(fps),"-i","input.m2v","-i","audio.wav","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","output.mp4"]);
+  const out=await ffmpeg.readFile("output.mp4");save(new Blob([out],{type:"video/mp4"}),base+"_com_audio.mp4");$("status").className="status good";$("status").textContent="MP4 gerado com o vídeo e o áudio original extraídos do MPC.";
+  for(const f of ["input.m2v","audio.wav","output.mp4"])try{await ffmpeg.deleteFile(f);}catch(_){}
  }catch(e){$("status").className="status bad";$("status").textContent="Não foi possível gerar MP4: "+(e.message||e)+". Use os downloads M2V e WAV separados como alternativa.";}
  finally{btn.disabled=!(video&&audioWav);}
 };
