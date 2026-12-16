@@ -162,11 +162,11 @@ $("downloadMp4").onclick=async()=>{
  try{
   $("status").textContent="Carregando o motor MP4 (requer internet e memória livre)…";
   if(!ffmpeg){
-   if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="./vendor/ffmpeg/ffmpeg.js?v=20261216-mpcav11";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
+   if(!ffmpegScriptPromise)ffmpegScriptPromise=new Promise((ok,no)=>{const script=document.createElement("script");script.src="./vendor/ffmpeg/ffmpeg.js?v=20261216-mpcav13";script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar a biblioteca FFmpeg."));document.head.append(script);});
    await ffmpegScriptPromise;
-   const baseURL="./vendor/ffmpeg/";
-   const coreURL=baseURL+"ffmpeg-core.js";
-   const wasmURL=baseURL+"ffmpeg-core.wasm";
+   const baseURL=new URL("./vendor/ffmpeg/",window.location.href);
+   const coreURL=new URL("ffmpeg-core.js",baseURL).href;
+   const wasmURL=new URL("ffmpeg-core.wasm",baseURL).href;
    const F=window.FFmpegWASM&&window.FFmpegWASM.FFmpeg;
    if(!F)throw Error("A versão compatível do FFmpeg não foi inicializada.");
    ffmpeg=new F();
