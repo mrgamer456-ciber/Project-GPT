@@ -21,9 +21,9 @@
 </div>
 <div class="actions"><button id="analyze" disabled>Analisar MPC</button><button id="downloadM2v" disabled>Baixar vídeo M2V</button><button id="downloadMpg" disabled>Baixar vídeo MPG</button><button id="downloadWav" disabled>Baixar áudio WAV</button><button id="downloadMp4" disabled>Gerar MP4 com áudio</button></div>
 <div class="status" id="status">Aguardando um arquivo MPC…</div><details style="margin-top:12px;color:#a9bfd8"><summary style="cursor:pointer;font-weight:700">Diagnóstico técnico do áudio (SCHl)</summary><pre id="diagnostic" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#091321;border:1px solid #243a56;border-radius:10px;padding:12px;font-size:11px">Nenhum diagnóstico ainda.</pre></details>
-<p class="note"><b>MP4:</b> usa FFmpeg WebAssembly com o carregador e Worker hospedados no próprio site; o núcleo é carregado de CDN (precisa de internet e bastante memória). O exportador MP4 usa FFmpeg WebAssembly em modo de thread única, compatível com hospedagem sem SharedArrayBuffer. A frequência do WAV é lida dos patches SCHl/PT ou GSTR para preservar o tom original. O vídeo é copiado sem recodificação e o áudio EA-XA é convertido para PCM antes de ser codificado em AAC.</p>
+<p class="note"><b>MP4:</b> usa FFmpeg WebAssembly com o carregador e Worker hospedados no próprio site; o núcleo e o Worker também são hospedados no próprio site (precisa de internet e bastante memória). O exportador MP4 usa FFmpeg WebAssembly em modo de thread única, compatível com hospedagem sem SharedArrayBuffer. A frequência do WAV é lida dos patches SCHl/PT ou GSTR para preservar o tom original. O vídeo é copiado sem recodificação e o áudio EA-XA é convertido para PCM antes de ser codificado em AAC.</p>
 </section>
 <p class="foot">Project-GPT · Processamento local · <a href="https://github.com/mrgamer456-ciber/Project-GPT">Código-fonte</a></p>
 </main>
-<script src="./mpc_audio_video.js?v=20261216-mpcav11"></script>
+<script src="./mpc_audio_video.js?v=20261216-mpcav12"></script>
 </body></html>
