@@ -1,0 +1,89 @@
+/* MPC container reader + EA SCHl/SCDl decoder for Project-GPT. */
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+let source=null,video=null,audioWav=null,base="cutscene",fps=29.97,ffmpeg=null;
+const known=new Set(["MPCh","SCHl","SCCl","SCDl","SCEl","SCEl","SCCn","SHdr","SEND","SBlk"]);
+const sig=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
+const u32=(v,o)=>v.getUint32(o,true);
+const fmt=n=>n.toLocaleString("pt-BR");
+function reset(){video=audioWav=null;["chunks","audioChunks","skipped","streamSize","resolution","fps"].forEach(k=>$(k).textContent="—");["downloadM2v","downloadMpg","downloadWav","downloadMp4"].forEach(k=>$(k).disabled=true);}
+$("file").addEventListener("change",()=>{source=$("file").files[0]||null;base=source?source.name.replace(/\.mpc$/i,""):"cutscene";reset();$("fileName").textContent=source?source.name:"—";$("fileSize").textContent=source?(source.size/1048576).toFixed(2)+" MB":"—";$("analyze").disabled=!source;$("status").className="status";$("status").textContent=source?"Arquivo carregado. Toque em Analisar MPC.":"Aguardando arquivo MPC…";});
+function sequenceInfo(b){for(let i=0;i+8<b.length;i++)if(b[i]===0&&b[i+1]===0&&b[i+2]===1&&b[i+3]===0xb3){let w=(b[i+4]<<4)|(b[i+5]>>4),h=((b[i+5]&15)<<8)|b[i+6],r=b[i+7]&15;const rates={1:24000/1001,2:24,3:25,4:30000/1001,5:30,6:50,7:60000/1001,8:60};return{w,h,fps:rates[r]||29.97};}return null;}
+function readContainer(b){
+ const view=new DataView(b.buffer,b.byteOffset,b.byteLength),videos=[],audioSections=[],other={};let p=0,guard=0;
+ while(p+8<=b.length&&guard++<200000){
+  const id=sig(b,p),size=u32(view,p+4);
+  if(!known.has(id)){throw Error("Identificador inesperado \""+id+"\" no offset 0x"+p.toString(16)+". Não vou adivinhar o tamanho desse bloco.");}
+  if(size<8||p+size>b.length)throw Error("Tamanho inválido no bloco "+id+" no offset 0x"+p.toString(16)+".");
+  if(id==="MPCh"){const payload=b.subarray(p+8,p+size);if(!payload.length)throw Error("Bloco MPCh vazio.");videos.push(payload);}
+  else if(id==="SCHl"){
+   let q=p,done=false;
+   while(q+8<=p+size){
+    const sub=sig(b,q),subSize=u32(view,q+4);
+    if(!["SCHl","SCCl","SCDl","SCEl"].includes(sub)||subSize<8||q+subSize>p+size)throw Error("Estrutura interna SCHl inválida no offset 0x"+q.toString(16)+".");
+    q+=subSize;if(sub==="SCEl"){done=true;break;}
+   }
+   if(!done)throw Error("Seção SCHl sem SCEl.");
+   audioSections.push(b.slice(p,q));
+   p=q;continue;
+  }else{other[id]=(other[id]||0)+1;}
+  p+=size;
+ }
+ if(!videos.length)throw Error("Nenhum bloco MPCh encontrado.");
+ if(p<b.length){for(let i=p;i<b.length;i++)if(b[i]!==0)throw Error("Dados finais não reconhecidos no offset 0x"+i.toString(16)+".");}
+ return{videos,audioSections,other};
+}
+function decodeNibble(bytes,offset,samples,history){
+ const out=new Float32Array(samples);let h1=history[0],h2=history[1],pos=0;
+ const c1=[0,240,460,392],c2=[0,0,-208,-220],frames=Math.ceil(samples/28);
+ for(let f=0;f<frames;f++){if(offset+15>bytes.length)throw Error("Dados EA ADPCM incompletos.");const head=bytes[offset++],pred=head>>4,shift=head&15;if(pred>3||shift>12)throw Error("Parâmetro EA ADPCM inválido.");for(let j=0;j<28&&pos<samples;j++){const v=bytes[offset+(j>>1)],n=(j&1)?v&15:v>>4,s=n<8?n:n-16,expanded=(s<<28)>>(shift+8),decoded=Math.max(-32768,Math.min(32767,(expanded+c1[pred]*h1+c2[pred]*h2+128)>>8));out[pos++]=decoded/32768;h2=h1;h1=decoded;}offset+=14;}
+ return out;
+}
+function decodeSection(section){
+ const v=new DataView(section.buffer,section.byteOffset,section.byteLength);let left=[],right=[],total=0;
+ let p=0,found=false;
+ while(p+8<=section.length){const id=sig(section,p),size=u32(v,p+4);if(size<8||p+size>section.length)throw Error("Chunk EA com tamanho inválido.");if(id==="SCDl"){if(size<28)throw Error("SCDl curto demais.");const samples=u32(v,p+8),rightOffset=u32(v,p+16);if(rightOffset<4||20+rightOffset>size)throw Error("Offsets de canal EA inválidos.");const rStart=p+20+rightOffset,lHist=[v.getInt16(p+20,true),v.getInt16(p+22,true)],rHist=[v.getInt16(rStart,true),v.getInt16(rStart+2,true)];left.push(decodeNibble(section,p+24,samples,lHist));right.push(decodeNibble(section,rStart+4,samples,rHist));total+=samples;found=true;}p+=size;if(id==="SCEl")break;}
+ if(!found)return null;const L=new Float32Array(total),R=new Float32Array(total);let at=0;for(let i=0;i<left.length;i++){L.set(left[i],at);R.set(right[i],at);at+=left[i].length;}return{L,R,samples:total,rate:36000};
+}
+function wavBlob(L,R,rate){
+ const ch=2,frames=L.length,ab=new ArrayBuffer(44+frames*4),v=new DataView(ab),put=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+ put(0,"RIFF");v.setUint32(4,ab.byteLength-8,true);put(8,"WAVE");put(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);put(36,"data");v.setUint32(40,frames*4,true);
+ for(let i=0;i<frames;i++){for(let c=0;c<2;c++){let x=Math.max(-1,Math.min(1,c?R[i]:L[i]));v.setInt16(44+(i*2+c)*2,x<0?x*32768:x*32767,true);}}
+ return new Blob([ab],{type:"audio/wav"});
+}
+function save(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+$("analyze").addEventListener("click",async()=>{
+ if(!source)return;reset();$("analyze").disabled=true;$("status").className="status";$("status").textContent="Analisando contêiner MPC, vídeo e áudio EA…";
+ try{
+  const b=new Uint8Array(await source.arrayBuffer()),parsed=readContainer(b),vparts=parsed.videos;
+  const total=vparts.reduce((n,x)=>n+x.length,0);video=new Uint8Array(total);let at=0;for(const x of vparts){video.set(x,at);at+=x.length;}
+  const info=sequenceInfo(video);if(!info)throw Error("MPCh localizado, mas não encontrei cabeçalho de sequência MPEG-2.");fps=info.fps;
+  let audioCount=0;
+  if(parsed.audioSections.length){
+   let decoded=[];for(const section of parsed.audioSections){const d=decodeSection(section);if(d){decoded.push(d);audioCount++;}}
+   if(decoded.length){const samples=decoded.reduce((n,d)=>n+d.samples,0),L=new Float32Array(samples),R=new Float32Array(samples);at=0;for(const d of decoded){L.set(d.L,at);R.set(d.R,at);at+=d.samples;}audioWav=wavBlob(L,R,36000);}
+  }
+  $("chunks").textContent=fmt(vparts.length);$("audioChunks").textContent=fmt(audioCount);$("skipped").textContent=fmt(Object.values(parsed.other).reduce((a,b)=>a+b,0));$("streamSize").textContent=(total/1048576).toFixed(2)+" MB";$("resolution").textContent=info.w+" × "+info.h;$("fps").textContent=info.fps.toFixed(3);
+  $("downloadM2v").disabled=false;$("downloadMpg").disabled=false;$("downloadWav").disabled=!audioWav;$("downloadMp4").disabled=!(audioWav&&video);
+  $("status").className="status good";$("status").textContent="Análise concluída: "+vparts.length+" blocos de vídeo e "+audioCount+" seções de áudio EA-XA decodificadas. "+(audioWav?"Áudio original pronto em WAV.":"Não foi encontrado áudio EA-XA compatível neste MPC.")+" Vídeo: "+info.w+"×"+info.h+" a "+info.fps.toFixed(3)+" fps.";
+ }catch(e){video=audioWav=null;$("status").className="status bad";$("status").textContent="Falha na leitura: "+e.message;}
+ finally{$("analyze").disabled=!source;}
+});
+$("downloadM2v").onclick=()=>video&&save(new Blob([video],{type:"video/mpeg"}),base+"_video.m2v");
+$("downloadMpg").onclick=()=>video&&save(new Blob([video],{type:"video/mpeg"}),base+"_video.mpg");
+$("downloadWav").onclick=()=>audioWav&&save(audioWav,base+"_audio_original.wav");
+$("downloadMp4").onclick=async()=>{
+ if(!video||!audioWav)return;const btn=$("downloadMp4");btn.disabled=true;
+ try{
+  $("status").textContent="Carregando o motor MP4 (requer internet e memória livre)…";
+  if(!ffmpeg){const script=document.createElement("script");script.src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js";await new Promise((ok,no)=>{script.onload=ok;script.onerror=()=>no(Error("Não foi possível carregar FFmpeg do CDN."));document.head.append(script);});ffmpeg=FFmpeg.createFFmpeg({log:false,corePath:"https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"});await ffmpeg.load();}
+  const v=new Uint8Array(video),w=new Uint8Array(await audioWav.arrayBuffer());ffmpeg.FS("writeFile","input.m2v",v);ffmpeg.FS("writeFile","audio.wav",w);
+  $("status").textContent="Muxando vídeo e áudio original…";
+  ffmpeg.setProgress(({ratio})=>{$("status").textContent="Gerando MP4… "+Math.max(0,Math.min(100,Math.round(ratio*100)))+"%";});
+  await ffmpeg.run("-y","-r",String(fps),"-i","input.m2v","-i","audio.wav","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart","output.mp4");
+  const out=ffmpeg.FS("readFile","output.mp4");save(new Blob([out.buffer],{type:"video/mp4"}),base+"_com_audio.mp4");$("status").className="status good";$("status").textContent="MP4 gerado com o vídeo e o áudio original extraídos do MPC.";
+  for(const f of ["input.m2v","audio.wav","output.mp4"])try{ffmpeg.FS("unlink",f);}catch(_){}
+ }catch(e){$("status").className="status bad";$("status").textContent="Não foi possível gerar MP4: "+(e.message||e)+". Use os downloads M2V e WAV separados como alternativa.";}
+ finally{btn.disabled=!(video&&audioWav);}
+};
+})();
