@@ -101,7 +101,14 @@ let isAdmin = false, allGames = [];
 // PLAYLIST DE MÚSICA: coloque os arquivos MP3 na pasta (veja music/LEIA-ME.txt)
 // tools/download-port-ps2-games/music/ e adicione cada faixa abaixo.
 // Exemplo: { title: "Minha música", src: "music/minha-musica.mp3" }
-const MUSIC_PLAYLIST = [];
+const MUSIC_PLAYLIST = [
+ { title: "Can't Stop Coming Remix — SNES Station Menu Theme", src: "music/Can't Stop Coming Remix Extended (HD Remaster Version) Azazel - SNES Station Menu Theme PS2 - Wavesterr.mp3" },
+ { title: "DEAF KEV — Invincible", src: "music/DEAF KEV - Invincible _ Glitch Hop _ NCS - Copyright Free.m4a" },
+ { title: "Evening Sea — Electronic Chillhop", src: "music/Evening Sea _ Electronic Chillhop Sentimental Chill Back.m4a" },
+ { title: "PGEN Emulator Menu Music", src: "music/PGEN Emulator Menu Music 1 - ClassicGameOrchestra.mp3" },
+ { title: "SONIC.EXE — Fever Dream V2", src: "music/SONIC.EXE the disaster OST. FEVER DREAM V2 FTLittleMichaeI (CANNED GAME) - ThatGuyNamedPanther.mp3" },
+ { title: "Zaza — Be Together", src: "music/Zaza - Be Together  Electronic  NCS - Copyright Free Music - NoCopyrightSounds.mp3" }
+];
 const musicAudio = $("backgroundAudio"), musicTitle = $("musicTitle");
 const musicToggle = $("musicToggle"), musicNext = $("musicNext");
 let musicIndex = 0;
