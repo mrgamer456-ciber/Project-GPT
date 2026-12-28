@@ -149,7 +149,6 @@ const $ = id => document.getElementById(id), gamesEl = $("games"), statusEl = $(
 
 let isAdmin = false, allGames = [];
 
-updateMusicPlayer();
 const statsRef = doc(db,"siteStats","ps2PortDownloads");
 async function trackMetric(field){try{await setDoc(statsRef,{[field]:increment(1)},{merge:true})}catch(err){console.warn("Contagem não registrada:",err.code||err.message)}}
 async function refreshStats(){if(!isAdmin)return;try{const snap=await getDoc(statsRef);const data=snap.exists()?snap.data():{};$("totalVisits").textContent=Number(data.visits||0).toLocaleString("pt-BR");$("totalDownloads").textContent=Number(data.downloads||0).toLocaleString("pt-BR")}catch(err){$("totalVisits").textContent="—";$("totalDownloads").textContent="Verifique as regras do Firestore";console.warn(err)}}
