@@ -3,43 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080d18">
-<title>Download Port PS2 Games — Project-GPT</title>
+<meta name="theme-color" content="#080b12">
+<title>PS2 Port Downloads — Project-GPT</title>
 <style>
-:root{color-scheme:dark;--bg:#080d18;--panel:#101a2b;--panel2:#142238;--line:#263a56;--text:#edf5ff;--muted:#9aacc5;--cyan:#55dcff;--green:#68e2c0;--red:#ff8793}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% -8%,rgba(36,105,164,.28),transparent 38%),var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-.shell{width:min(1050px,calc(100% - 28px));margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;border-bottom:1px solid #263a56}.brand{color:var(--text);text-decoration:none;font-weight:850}.back,button{border:1px solid var(--line);background:#142238;color:var(--text);border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:750;cursor:pointer}.back:hover,button:hover{border-color:var(--cyan)}button.primary{background:linear-gradient(110deg,#1c8fb5,#536bd7);border:0;color:white}button.danger{border-color:#713b4b;color:#ffb5be}.hero{padding:42px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.16em;font-weight:900;text-transform:uppercase}h1{font-size:clamp(32px,7vw,55px);letter-spacing:-.05em;line-height:1.05;margin:12px 0}.hero p,.muted{color:var(--muted)}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 14px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.game{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,#16273e,#0d1727)}.cover{width:100%;height:190px;object-fit:cover;background:#0a1321;display:block}.gamebody{padding:15px}.game h3{margin:0 0 7px;font-size:18px}.game p{margin:0 0 13px;color:var(--muted);font-size:13px;white-space:pre-wrap}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions a{display:inline-block;background:#17435b;color:#bdefff;border-radius:9px;padding:9px 12px;text-decoration:none;font-weight:800;font-size:12px}.admin{margin:25px 0;border:1px solid var(--line);border-radius:15px;background:#101a2b;padding:18px}.admin h2{margin:0 0 8px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:14px 0}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}label{font-size:12px;color:#b9cbe3;font-weight:750}input,textarea{width:100%;background:#091321;border:1px solid #30445f;color:var(--text);border-radius:9px;padding:11px;font:inherit}textarea{min-height:85px;resize:vertical}.status{margin:10px 0;color:var(--muted);font-size:13px;min-height:20px}.hidden{display:none!important}.empty{padding:25px;border:1px dashed #39516e;border-radius:13px;color:var(--muted);text-align:center}.legal{margin:22px 0;padding:13px 15px;border:1px solid #42513c;background:#17251f;border-radius:12px;color:#c5dfcf;font-size:12px}footer{padding:25px 0;color:#7489a7;font-size:12px}@media(max-width:600px){.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.top{align-items:flex-start}}
+:root{color-scheme:dark;--bg:#080b12;--panel:#111722;--panel2:#171f2d;--line:#293546;--text:#f4f6fb;--muted:#a2adbd;--accent:#d6ff38;--accent2:#b6e522;--red:#ff7785}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% -25%,#283b2a55,transparent 55%);z-index:-1}
+.shell{width:min(1180px,calc(100% - 30px));margin:auto}.top{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}.brand{font-weight:950;letter-spacing:-.04em;color:#fff;text-decoration:none;font-size:19px}.brand span{color:var(--accent)}.back,button{border:1px solid var(--line);background:#171f2d;color:var(--text);border-radius:9px;padding:10px 14px;text-decoration:none;font-weight:800;cursor:pointer}.back:hover,button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#11170a;border-color:var(--accent)}button:disabled{opacity:.55;cursor:wait}
+.hero{padding:38px 0 24px}.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--accent);font-weight:950;text-transform:uppercase}.hero h1{font-size:clamp(34px,7vw,58px);letter-spacing:-.065em;line-height:1.02;margin:10px 0}.hero p{color:var(--muted);margin:0;max-width:650px}.sectionbar{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap;margin:25px 0 16px}.sectionbar h2{margin:0;font-size:23px;letter-spacing:-.04em}.muted{color:var(--muted)}#count{font-size:12px;margin-top:3px}.search{width:min(330px,100%);background:#111722;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px 14px;font:inherit;outline:none}.search:focus,input:focus,textarea:focus{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.game{min-width:0;border:1px solid #ffffff14;border-radius:13px;overflow:hidden;background:var(--panel);transition:transform .18s,border-color .18s}.game:hover{transform:translateY(-3px);border-color:#d6ff3866}.coverwrap{height:190px;background:linear-gradient(135deg,#202b3b,#101722);display:flex;align-items:center;justify-content:center;overflow:hidden}.cover{width:100%;height:100%;object-fit:cover;display:block}.coverfallback{font-size:42px;color:#657187}.gamebody{padding:13px}.game h3{font-size:16px;line-height:1.3;margin:0 0 7px}.game p{font-size:12px;color:var(--muted);margin:0 0 13px;white-space:pre-wrap;min-height:38px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions a{background:var(--accent);color:#11170a;border-radius:7px;padding:8px 11px;text-decoration:none;font-size:11px;font-weight:950}.actions button{padding:7px 9px;font-size:11px}.empty{padding:35px 15px;border:1px dashed #3b4657;border-radius:12px;text-align:center;color:var(--muted);grid-column:1/-1}
+.admin{margin:30px 0;border:1px solid #39452a;border-radius:14px;background:#101711;padding:18px}.admin h2{margin:0;font-size:21px}.admin p{font-size:13px}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:12px;color:#c5d0bd;font-weight:800}input,textarea{width:100%;background:#090e0b;border:1px solid #354333;color:var(--text);border-radius:9px;padding:11px;font:inherit}textarea{min-height:80px;resize:vertical}.filebox{border:1px dashed #526447;border-radius:10px;padding:12px;background:#0b120c}.filebox input{border:0;padding:5px 0;background:transparent}.preview{display:flex;align-items:center;gap:12px;margin-top:9px}.preview img{width:68px;height:82px;object-fit:cover;border-radius:7px;background:#202b3b}.preview span{font-size:12px;color:var(--muted)}.status{min-height:22px;margin-top:10px;color:var(--accent);font-size:13px}.legal{margin:20px 0;padding:12px 14px;border:1px solid #3d4930;background:#111a12;border-radius:10px;color:#c2d1b8;font-size:12px}footer{padding:24px 0;color:#758195;font-size:12px;border-top:1px solid #ffffff12;margin-top:30px}.hidden{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.coverwrap{height:155px}.gamebody{padding:10px}.game h3{font-size:14px}.sectionbar{align-items:stretch}.search{width:100%}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.top{height:60px}.back{padding:8px 10px;font-size:12px}}@media(max-width:360px){.grid{grid-template-columns:1fr}.coverwrap{height:210px}}
 </style>
 </head>
 <body>
 <div class="shell">
-<header class="top"><a class="brand" href="../../index.html">✳ Project-GPT</a><a class="back" href="../../index.html">← Voltar ao laboratório</a></header>
+<header class="top"><a class="brand" href="../../index.html">✳ PROJECT<span>-GPT</span></a><a class="back" href="../../index.html">← Voltar ao laboratório</a></header>
 <main>
-<section class="hero"><div class="eyebrow">Catálogo comunitário · PlayStation 2</div><h1>Download Port PS2 Games</h1><p>Um catálogo de projetos, homebrew, demos e jogos que seus autores autorizam distribuir.</p></section>
-<div class="toolbar"><div><strong>Jogos disponíveis</strong><div class="muted" id="count">Carregando catálogo…</div></div><button id="loginBtn" class="primary">Entrar como administrador</button></div>
+<section class="hero"><div class="eyebrow">CATÁLOGO COMUNITÁRIO · PLAYSTATION 2</div><h1>PS2 Port Downloads</h1><p>Descubra projetos, ports, homebrews e demos feitos para PlayStation 2.</p></section>
+<div class="sectionbar"><div><h2>Jogos disponíveis</h2><div class="muted" id="count">Carregando catálogo…</div></div><input class="search" id="search" type="search" placeholder="⌕  Pesquisar jogos..."></div>
 <section id="games" class="grid" aria-live="polite"></section>
-<div id="empty" class="empty hidden">Ainda não há jogos publicados. Volte mais tarde!</div>
+<div id="empty" class="empty hidden">Nenhum jogo encontrado.</div>
+<div class="row" style="justify-content:flex-end;margin-top:16px"><button id="loginBtn" class="primary">Entrar como administrador</button></div>
 <section id="adminPanel" class="admin hidden">
-<div class="row" style="justify-content:space-between"><div><h2>Área de desenvolvimento</h2><div class="muted" id="adminEmail"></div></div><button id="logoutBtn">Sair</button></div>
-<p class="muted">Cadastre somente conteúdo que você criou, que seja gratuito/autorizado ou cuja distribuição você tenha permissão para fazer.</p>
+<div class="row" style="justify-content:space-between"><div><h2>Área do administrador</h2><div class="muted" id="adminEmail"></div></div><button id="logoutBtn">Sair</button></div>
+<p class="muted">Publique apenas conteúdo gratuito, criado por você ou cuja distribuição esteja autorizada.</p>
 <form id="gameForm">
 <input type="hidden" id="gameId">
 <div class="formgrid">
 <div class="field"><label for="name">Nome do jogo</label><input id="name" maxlength="90" required></div>
-<div class="field"><label for="cover">URL da capa (imagem)</label><input id="cover" type="url" placeholder="https://…"></div>
+<div class="field"><label for="downloadUrl">Link de download autorizado</label><input id="downloadUrl" type="url" placeholder="https://…" required></div>
 <div class="field full"><label for="description">Descrição</label><textarea id="description" maxlength="1200" required></textarea></div>
-<div class="field full"><label for="downloadUrl">Link de download autorizado</label><input id="downloadUrl" type="url" placeholder="https://…" required></div>
+<div class="field full"><label for="coverFile">Foto da capa (sem precisar de link)</label><div class="filebox"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="preview hidden" id="preview"><img id="previewImg" alt="Prévia da capa"><span id="previewText">Imagem selecionada</span></div></div><div class="muted" style="font-size:11px">Você também pode usar uma URL de imagem, se preferir. Máximo: 5 MB.</div></div>
+<div class="field full"><label for="cover">URL da capa (opcional)</label><input id="cover" type="url" placeholder="https://…"></div>
 </div>
-<div class="row"><button class="primary" type="submit">Salvar jogo</button><button type="button" id="clearBtn">Limpar formulário</button></div>
+<div class="row"><button class="primary" id="saveBtn" type="submit">Salvar jogo</button><button type="button" id="clearBtn">Limpar formulário</button></div>
 </form><div class="status" id="adminStatus" role="status"></div>
 </section>
-<div class="legal">Aviso: este catálogo não hospeda arquivos. Os links levam a serviços externos. Publique apenas homebrew, demos, freeware ou conteúdo cuja distribuição esteja autorizada.</div>
-</main><footer>Project-GPT · Download Port PS2 Games</footer>
+<div class="legal">Este catálogo não hospeda jogos. Os links levam a serviços externos. Publique somente homebrew, demos, freeware ou conteúdo cuja distribuição você tenha autorização para compartilhar.</div>
+</main><footer>Project-GPT · PS2 Port Downloads</footer>
 </div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBHKotrH7gQg8Yio7z_eNYIeD1bWEP-uKM",
@@ -51,98 +59,66 @@ const firebaseConfig = {
   measurementId: "G-8C1BNWXSEY"
 };
 const ADMIN_EMAIL = "davisousadias119@gmail.com";
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const provider = new GoogleAuthProvider();
-const $ = id => document.getElementById(id);
-const gamesEl = $("games");
-const statusEl = $("adminStatus");
-let isAdmin = false;
-
-function safeUrl(value) {
-  try { const u = new URL(value); return ["https:","http:"].includes(u.protocol) ? u.href : ""; }
-  catch { return ""; }
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app), storage = getStorage(app), provider = new GoogleAuthProvider();
+const $ = id => document.getElementById(id), gamesEl = $("games"), statusEl = $("adminStatus");
+let isAdmin = false, allGames = [];
+function safeUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
+function normalizeName(value){return (value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function renderGame(id,data){
+ const article=document.createElement("article");article.className="game";
+ const wrap=document.createElement("div");wrap.className="coverwrap";
+ const cover=safeUrl(data.cover||"");
+ if(cover){const img=document.createElement("img");img.className="cover";img.src=cover;img.alt="Capa de "+(data.name||"jogo");img.loading="lazy";img.onerror=()=>{img.remove();wrap.innerHTML='<span class="coverfallback">🎮</span>'};wrap.append(img)}
+ else wrap.innerHTML='<span class="coverfallback">🎮</span>';
+ const body=document.createElement("div");body.className="gamebody";
+ const title=document.createElement("h3");title.textContent=data.name||"Jogo sem nome";
+ const desc=document.createElement("p");desc.textContent=data.description||"";
+ body.append(title,desc);
+ const actions=document.createElement("div");actions.className="actions";const link=safeUrl(data.downloadUrl||"");
+ if(link){const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener noreferrer";a.textContent="BAIXAR ↗";actions.append(a)}
+ if(isAdmin){const edit=document.createElement("button");edit.textContent="Editar";edit.addEventListener("click",()=>fillForm(id,data));const del=document.createElement("button");del.className="danger";del.textContent="Excluir";del.addEventListener("click",()=>removeGame(id));actions.append(edit,del)}
+ body.append(actions);article.append(wrap,body);gamesEl.append(article);
 }
-function renderGame(id, data) {
-  const article = document.createElement("article");
-  article.className = "game";
-  const cover = safeUrl(data.cover || "");
-  if (cover) {
-    const img = document.createElement("img");
-    img.className = "cover"; img.src = cover; img.alt = "Capa de " + (data.name || "jogo"); img.loading = "lazy";
-    img.onerror = () => img.remove();
-    article.append(img);
+function displayGames(){
+ gamesEl.replaceChildren();const term=normalizeName($("search").value);const filtered=allGames.filter(g=>!term||normalizeName(g.data.name).includes(term));
+ const unique=new Map();for(const g of filtered){const key=normalizeName(g.data.name)||g.id;if(!unique.has(key))unique.set(key,g)}
+ [...unique.values()].forEach(g=>renderGame(g.id,g.data));
+ $("count").textContent=unique.size+(unique.size===1?" jogo publicado":" jogos publicados")+(allGames.length>unique.size?" · duplicados ocultados":"");
+ $("empty").classList.toggle("hidden",unique.size!==0);
+}
+async function loadGames(){
+ $("count").textContent="Carregando catálogo…";
+ try{const snap=await getDocs(collection(db,"games"));allGames=[];snap.forEach(item=>{const data=item.data();if(normalizeName(data.name)==="jogo de teste")return;allGames.push({id:item.id,data})});displayGames()}
+ catch(err){$("count").textContent="Não foi possível carregar o catálogo.";gamesEl.innerHTML='<div class="empty">Erro ao carregar o catálogo. ('+String(err.code||"erro")+')</div>'}
+}
+function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("coverFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
+function clearForm(){$("gameForm").reset();$("gameId").value="";$("preview").classList.add("hidden")}
+async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catálogo?"))return;try{await deleteDoc(doc(db,"games",id));statusEl.textContent="Jogo excluído.";clearForm();await loadGames()}catch(e){statusEl.textContent="Não foi possível excluir: "+e.message}}
+$("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
+$("search").addEventListener("input",displayGames);
+$("loginBtn").addEventListener("click",async()=>{try{await signInWithPopup(auth,provider)}catch(e){alert("Não foi possível entrar: "+e.message)}});
+$("logoutBtn").addEventListener("click",()=>signOut(auth));$("clearBtn").addEventListener("click",clearForm);
+$("gameForm").addEventListener("submit",async event=>{
+ event.preventDefault();if(!isAdmin)return;
+ const name=$("name").value.trim(),description=$("description").value.trim(),downloadUrl=safeUrl($("downloadUrl").value),coverUrl=safeUrl($("cover").value),file=$("coverFile").files[0],editingId=$("gameId").value;
+ if(!name||!description||!downloadUrl){statusEl.textContent="Preencha nome, descrição e um link HTTP/HTTPS válido.";return}
+ if($("cover").value.trim()&&!coverUrl&&!file){statusEl.textContent="A URL da capa não é válida.";return}
+ const saveBtn=$("saveBtn");saveBtn.disabled=true;statusEl.textContent=file?"Enviando imagem e salvando jogo…":"Salvando jogo…";
+ try{
+  let cover=coverUrl;
+  if(file){if(file.size>5*1024*1024||!file.type.startsWith("image/"))throw new Error("Imagem inválida ou maior que 5 MB.");const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const imageRef=ref(storage,"games-covers/"+auth.currentUser.uid+"/"+Date.now()+"-"+safeName);await uploadBytes(imageRef,file,{contentType:file.type});cover=await getDownloadURL(imageRef)}
+  const data={name,description,cover,downloadUrl,updatedAt:serverTimestamp()};
+  if(editingId){await updateDoc(doc(db,"games",editingId),data);statusEl.textContent="Jogo atualizado!"}
+  else{
+   const same=allGames.find(g=>normalizeName(g.data.name)===normalizeName(name));
+   if(same){await updateDoc(doc(db,"games",same.id),data);statusEl.textContent="Esse jogo já existia. Atualizei o cadastro em vez de criar uma cópia."}
+   else{await addDoc(collection(db,"games"),{...data,createdAt:serverTimestamp()});statusEl.textContent="Jogo publicado no catálogo!"}
   }
-  const body = document.createElement("div"); body.className = "gamebody";
-  const title = document.createElement("h3"); title.textContent = data.name || "Jogo sem nome";
-  const desc = document.createElement("p"); desc.textContent = data.description || "";
-  body.append(title, desc);
-  const actions = document.createElement("div"); actions.className = "actions";
-  const link = safeUrl(data.downloadUrl || "");
-  if (link) { const a = document.createElement("a"); a.href = link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "BAIXAR ↗"; actions.append(a); }
-  if (isAdmin) {
-    const edit = document.createElement("button"); edit.textContent = "Editar"; edit.addEventListener("click", () => fillForm(id, data));
-    const del = document.createElement("button"); del.className = "danger"; del.textContent = "Excluir"; del.addEventListener("click", () => removeGame(id));
-    actions.append(edit, del);
-  }
-  body.append(actions); article.append(body); gamesEl.append(article);
-}
-async function loadGames() {
-  gamesEl.replaceChildren(); $("empty").classList.add("hidden"); $("count").textContent = "Carregando catálogo…";
-  try {
-    const snap = await getDocs(collection(db, "games"));
-    let visible = 0;
-    snap.forEach(item => {
-      const data = item.data();
-      if ((data.name || "").trim().toLowerCase() === "jogo de teste") return;
-      renderGame(item.id, data); visible++;
-    });
-    $("count").textContent = visible + (visible === 1 ? " jogo publicado" : " jogos publicados");
-    $("empty").classList.toggle("hidden", visible !== 0);
-  } catch (err) {
-    $("count").textContent = "Não foi possível carregar o catálogo.";
-    $("empty").classList.remove("hidden");
-    $("empty").textContent = "Erro ao carregar. Confira se as regras do Firestore foram publicadas corretamente. (" + err.code + ")";
-  }
-}
-function fillForm(id, data) {
-  $("gameId").value = id; $("name").value = data.name || ""; $("description").value = data.description || "";
-  $("cover").value = data.cover || ""; $("downloadUrl").value = data.downloadUrl || "";
-  $("adminPanel").scrollIntoView({behavior:"smooth"});
-}
-function clearForm() { $("gameForm").reset(); $("gameId").value = ""; }
-async function removeGame(id) {
-  if (!isAdmin || !confirm("Excluir este jogo do catálogo?")) return;
-  try { await deleteDoc(doc(db,"games",id)); statusEl.textContent = "Jogo excluído."; clearForm(); await loadGames(); }
-  catch(e) { statusEl.textContent = "Não foi possível excluir: " + e.message; }
-}
-$("loginBtn").addEventListener("click", async () => {
-  try { await signInWithPopup(auth, provider); }
-  catch(e) { alert("Não foi possível entrar: " + e.message); }
+  clearForm();await loadGames();
+ }catch(e){statusEl.textContent="Falha ao salvar: "+(e.code||e.message||"erro");if(e.code==="storage/unauthorized"||e.code==="storage/unknown")statusEl.textContent+=" — confira se o Firebase Storage foi ativado e se as regras foram publicadas."}
+ finally{saveBtn.disabled=false}
 });
-$("logoutBtn").addEventListener("click", () => signOut(auth));
-$("clearBtn").addEventListener("click", clearForm);
-$("gameForm").addEventListener("submit", async event => {
-  event.preventDefault(); if (!isAdmin) return;
-  const data = {name:$("name").value.trim(), description:$("description").value.trim(), cover:safeUrl($("cover").value), downloadUrl:safeUrl($("downloadUrl").value), updatedAt:serverTimestamp()};
-  if (!data.name || !data.description || !data.downloadUrl) { statusEl.textContent = "Preencha nome, descrição e um link HTTP/HTTPS válido."; return; }
-  try {
-    const id = $("gameId").value;
-    if (id) await updateDoc(doc(db,"games",id), data);
-    else await addDoc(collection(db,"games"), {...data, createdAt:serverTimestamp()});
-    statusEl.textContent = "Jogo salvo no catálogo!"; clearForm(); await loadGames();
-  } catch(e) { statusEl.textContent = "Falha ao salvar: " + e.message; }
-});
-onAuthStateChanged(auth, async user => {
-  isAdmin = !!user && user.email === ADMIN_EMAIL && user.emailVerified === true;
-  $("adminPanel").classList.toggle("hidden", !isAdmin);
-  $("loginBtn").textContent = user ? (isAdmin ? "Administrador conectado" : "Conta sem permissão") : "Entrar como administrador";
-  $("loginBtn").disabled = !!user;
-  if (isAdmin) $("adminEmail").textContent = user.email;
-  else if (user) $("loginBtn").disabled = false;
-  await loadGames();
-});
+onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin)$("adminEmail").textContent=user.email;else if(user)$("loginBtn").disabled=false;await loadGames()});
 loadGames();
 </script>
 </body>
