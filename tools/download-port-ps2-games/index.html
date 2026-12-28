@@ -53,6 +53,57 @@ body{padding-bottom:88px}
  <div class="music-controls"><button type="button" id="musicToggle" disabled>▶ Tocar</button><button type="button" id="musicNext" disabled>Próxima ↗</button></div>
  <audio id="backgroundAudio" preload="none"></audio>
 </div>
+<script>
+(() => {
+ const playlist = [
+  { title: "Can't Stop Coming Remix — SNES Station Menu Theme", src: "music/Can't Stop Coming Remix Extended (HD Remaster Version) Azazel - SNES Station Menu Theme PS2 - Wavesterr.mp3" },
+  { title: "DEAF KEV — Invincible", src: "music/DEAF KEV - Invincible _ Glitch Hop _ NCS - Copyright Free.m4a" },
+  { title: "Evening Sea — Electronic Chillhop", src: "music/Evening Sea _ Electronic Chillhop Sentimental Chill Back.m4a" },
+  { title: "PGEN Emulator Menu Music", src: "music/PGEN Emulator Menu Music 1 - ClassicGameOrchestra.mp3" },
+  { title: "SONIC.EXE — Fever Dream V2", src: "music/SONIC.EXE the disaster OST. FEVER DREAM V2 FTLittleMichaeI (CANNED GAME) - ThatGuyNamedPanther.mp3" },
+  { title: "Zaza — Be Together", src: "music/Zaza - Be Together  Electronic  NCS - Copyright Free Music - NoCopyrightSounds.mp3" }
+ ];
+ const audio=document.getElementById("backgroundAudio");
+ const title=document.getElementById("musicTitle");
+ const toggle=document.getElementById("musicToggle");
+ const next=document.getElementById("musicNext");
+ if(!audio||!title||!toggle||!next)return;
+ let index=0;
+ function paint(message){
+  title.textContent=message || playlist[index].title;
+  toggle.disabled=false;
+  next.disabled=playlist.length<2;
+  toggle.textContent=audio.paused?"▶ Tocar":"Ⅱ Pausar";
+ }
+ function loadTrack(i,autoplay){
+  index=(i+playlist.length)%playlist.length;
+  title.textContent="Carregando: "+playlist[index].title;
+  audio.src=new URL(playlist[index].src,document.baseURI).href;
+  audio.load();
+  if(autoplay){
+   audio.play().then(()=>paint()).catch(()=>paint("Toque em Tocar para iniciar"));
+  } else paint();
+ }
+ toggle.addEventListener("click",()=>{
+  if(audio.paused){
+   if(!audio.src){loadTrack(index,true);return}
+   audio.play().then(()=>paint()).catch(()=>paint("Não foi possível iniciar esta faixa"));
+  } else audio.pause();
+ });
+ next.addEventListener("click",()=>loadTrack(index+1,true));
+ audio.addEventListener("ended",()=>loadTrack(index+1,true));
+ audio.addEventListener("play",()=>paint());
+ audio.addEventListener("pause",()=>paint());
+ audio.addEventListener("error",()=>{
+  title.textContent="Falha ao carregar: "+playlist[index].title;
+  toggle.disabled=false;
+  next.disabled=false;
+  toggle.textContent="▶ Tentar novamente";
+ });
+ paint("Playlist pronta · "+playlist.length+" músicas");
+})();
+</script>
+
 <section class="hero"><div class="eyebrow">CATÁLOGO COMUNITÁRIO · PLAYSTATION 2</div><h1>PS2 Port Downloads</h1><p>Descubra projetos, ports, homebrews e demos feitos para PlayStation 2.</p></section>
 <div class="sectionbar"><div><h2>Jogos disponíveis</h2><div class="muted" id="count">Carregando catálogo…</div></div><input class="search" id="search" type="search" placeholder="⌕  Pesquisar jogos..."></div>
 <section id="games" class="grid" aria-live="polite"></section>
@@ -98,44 +149,6 @@ const $ = id => document.getElementById(id), gamesEl = $("games"), statusEl = $(
 
 let isAdmin = false, allGames = [];
 
-// PLAYLIST DE MÚSICA: coloque os arquivos MP3 na pasta (veja music/LEIA-ME.txt)
-// tools/download-port-ps2-games/music/ e adicione cada faixa abaixo.
-// Exemplo: { title: "Minha música", src: "music/minha-musica.mp3" }
-const MUSIC_PLAYLIST = [
- { title: "Can't Stop Coming Remix — SNES Station Menu Theme", src: "music/Can't Stop Coming Remix Extended (HD Remaster Version) Azazel - SNES Station Menu Theme PS2 - Wavesterr.mp3" },
- { title: "DEAF KEV — Invincible", src: "music/DEAF KEV - Invincible _ Glitch Hop _ NCS - Copyright Free.m4a" },
- { title: "Evening Sea — Electronic Chillhop", src: "music/Evening Sea _ Electronic Chillhop Sentimental Chill Back.m4a" },
- { title: "PGEN Emulator Menu Music", src: "music/PGEN Emulator Menu Music 1 - ClassicGameOrchestra.mp3" },
- { title: "SONIC.EXE — Fever Dream V2", src: "music/SONIC.EXE the disaster OST. FEVER DREAM V2 FTLittleMichaeI (CANNED GAME) - ThatGuyNamedPanther.mp3" },
- { title: "Zaza — Be Together", src: "music/Zaza - Be Together  Electronic  NCS - Copyright Free Music - NoCopyrightSounds.mp3" }
-];
-const musicAudio = $("backgroundAudio"), musicTitle = $("musicTitle");
-const musicToggle = $("musicToggle"), musicNext = $("musicNext");
-let musicIndex = 0;
-function updateMusicPlayer(){
- const track = MUSIC_PLAYLIST[musicIndex];
- musicTitle.textContent = track ? track.title : "Adicione suas músicas na playlist";
- musicToggle.disabled = !track;
- musicNext.disabled = MUSIC_PLAYLIST.length < 2;
- musicToggle.textContent = musicAudio.paused ? "▶ Tocar" : "Ⅱ Pausar";
-}
-function playTrack(index){
- if(!MUSIC_PLAYLIST.length){updateMusicPlayer();return}
- musicIndex = (index + MUSIC_PLAYLIST.length) % MUSIC_PLAYLIST.length;
- musicAudio.src = MUSIC_PLAYLIST[musicIndex].src;
- updateMusicPlayer();
- musicAudio.play().then(updateMusicPlayer).catch(()=>{musicTitle.textContent = "Toque em Tocar para iniciar";updateMusicPlayer()});
-}
-musicToggle.addEventListener("click",()=>{
- if(!MUSIC_PLAYLIST.length)return;
- if(musicAudio.paused){if(!musicAudio.src)playTrack(musicIndex);else musicAudio.play().then(updateMusicPlayer).catch(()=>{});}
- else musicAudio.pause();
- updateMusicPlayer();
-});
-musicNext.addEventListener("click",()=>playTrack(musicIndex+1));
-musicAudio.addEventListener("ended",()=>playTrack(musicIndex+1));
-musicAudio.addEventListener("play",updateMusicPlayer);
-musicAudio.addEventListener("pause",updateMusicPlayer);
 updateMusicPlayer();
 const statsRef = doc(db,"siteStats","ps2PortDownloads");
 async function trackMetric(field){try{await setDoc(statsRef,{[field]:increment(1)},{merge:true})}catch(err){console.warn("Contagem não registrada:",err.code||err.message)}}
