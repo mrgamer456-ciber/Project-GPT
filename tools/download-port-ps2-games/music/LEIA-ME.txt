@@ -1,0 +1,15 @@
+PASTA DE MÚSICAS — PS2 PORT DOWNLOADS
+
+1. Envie seus arquivos MP3 para esta pasta (music/).
+2. Abra o arquivo ../index.html no GitHub e procure por MUSIC_PLAYLIST.
+3. Troque a linha const MUSIC_PLAYLIST = []; por uma lista como esta:
+
+const MUSIC_PLAYLIST = [
+  { title: "Nome da primeira música", src: "music/musica1.mp3" },
+  { title: "Nome da segunda música", src: "music/musica2.mp3" }
+];
+
+4. Use exatamente os nomes dos arquivos enviados e mantenha os caminhos começando com music/.
+5. Salve as alterações. O player mostra o nome da faixa, permite tocar/pausar e avançar; ao terminar a última, volta para a primeira.
+
+Observação: o navegador pode exigir um toque no botão Tocar antes de iniciar o áudio. Use apenas músicas próprias ou com autorização para publicar.
