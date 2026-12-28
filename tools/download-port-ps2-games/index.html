@@ -47,7 +47,6 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;background:rad
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBHKotrH7gQg8Yio7z_eNYIeD1bWEP-uKM",
@@ -59,7 +58,8 @@ const firebaseConfig = {
   measurementId: "G-8C1BNWXSEY"
 };
 const ADMIN_EMAIL = "davisousadias119@gmail.com";
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app), storage = getStorage(app), provider = new GoogleAuthProvider();
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app), provider = new GoogleAuthProvider();
+const IMAGE_UPLOAD_WORKER = "https://ps2-catalog-images.davisousadias195.workers.dev/";
 const $ = id => document.getElementById(id), gamesEl = $("games"), statusEl = $("adminStatus");
 let isAdmin = false, allGames = [];
 function safeUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
@@ -106,7 +106,7 @@ $("gameForm").addEventListener("submit",async event=>{
  const saveBtn=$("saveBtn");saveBtn.disabled=true;statusEl.textContent=file?"Enviando imagem e salvando jogo…":"Salvando jogo…";
  try{
   let cover=coverUrl;
-  if(file){if(file.size>5*1024*1024||!file.type.startsWith("image/"))throw new Error("Imagem inválida ou maior que 5 MB.");const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");const imageRef=ref(storage,"games-covers/"+auth.currentUser.uid+"/"+Date.now()+"-"+safeName);await uploadBytes(imageRef,file,{contentType:file.type});cover=await getDownloadURL(imageRef)}
+  if(file){if(file.size>5*1024*1024||!file.type.startsWith("image/"))throw new Error("Imagem inválida ou maior que 5 MB.");const imageForm=new FormData();imageForm.append("image",file);const imageResponse=await fetch(IMAGE_UPLOAD_WORKER,{method:"POST",body:imageForm});const imageResult=await imageResponse.json();if(!imageResponse.ok||!imageResult.success||!imageResult.url)throw new Error(imageResult.error||"Não foi possível enviar a capa ao ImgBB.");cover=safeUrl(imageResult.url);if(!cover)throw new Error("O ImgBB retornou um endereço de imagem inválido.")}
   const data={name,description,cover,downloadUrl,updatedAt:serverTimestamp()};
   if(editingId){await updateDoc(doc(db,"games",editingId),data);statusEl.textContent="Jogo atualizado!"}
   else{
