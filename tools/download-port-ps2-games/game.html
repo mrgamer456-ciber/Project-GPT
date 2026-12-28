@@ -17,9 +17,13 @@
 <footer>Project-GPT · PS2 Port Downloads</footer></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import {getFirestore,doc,getDoc} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,increment} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyBHKotrH7gQg8Yio7z_eNYIeD1bWEP-uKM",authDomain:"project-gpt-downloads.firebaseapp.com",projectId:"project-gpt-downloads",storageBucket:"project-gpt-downloads.firebasestorage.app",messagingSenderId:"845601986696",appId:"1:845601986696:web:032bcb362e3f813087673d"};
-const db=getFirestore(initializeApp(firebaseConfig)),root=document.getElementById("content");
+const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app),root=document.getElementById("content");
+const adminEmail="davisousadias119@gmail.com";
+const authReady=new Promise(resolve=>onAuthStateChanged(auth,resolve));
+async function countDownload(){try{const user=await authReady;if(user&&user.email===adminEmail&&user.emailVerified)return;await setDoc(doc(db,"siteStats","ps2PortDownloads"),{downloads:increment(1)},{merge:true})}catch(err){console.warn("Contagem de download não registrada:",err.code||err.message)}}
 const safeUrl=v=>{try{const u=new URL(v);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function fact(label,value){return value?'<div class="fact"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>':""}
@@ -37,5 +41,5 @@ async function start(){
   root.innerHTML='<section class="hero"><div class="coverbox">'+(image||'<div class="placeholder">🎮</div>')+'</div><div><div class="eyebrow">PROJETO DA COMUNIDADE · PLAYSTATION 2</div><h1 class="title">'+esc(d.name||"Projeto sem nome")+'</h1><div class="desc">'+esc(d.description||"Sem descrição disponível.")+'</div><div class="actions">'+(download?'<a class="btn primary" href="'+esc(download)+'" target="_blank" rel="noopener noreferrer">⬇ ACESSAR DOWNLOAD</a>':'<span class="btn">Download indisponível</span>')+'<a class="btn" href="index.html">← Voltar ao catálogo</a></div></div></section><section class="panel"><h2>Informações do projeto</h2><div class="facts">'+(facts||fact("Plataforma","PlayStation 2")+fact("Categoria","Port / Homebrew"))+'</div></section><section class="panel"><h2>Instruções e requisitos</h2><div class="instructions">'+esc(instructions)+'</div></section><div class="notice">Este catálogo não hospeda os arquivos. O botão de download direciona para um serviço externo. Utilize somente arquivos que você tenha autorização para baixar e usar.</div>';
  }catch(e){root.innerHTML='<div class="state">Não foi possível carregar este projeto ('+esc(e.code||"erro") +').<p><a class="btn" href="index.html">Voltar ao catálogo</a></p></div>'}
 }
-start();
+start().then(()=>{const downloadLink=root.querySelector('.btn.primary[href]');if(downloadLink)downloadLink.addEventListener('click',countDownload)});
 </script></body></html>
