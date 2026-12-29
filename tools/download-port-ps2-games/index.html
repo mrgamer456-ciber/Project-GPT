@@ -121,6 +121,9 @@ body{padding-bottom:88px}
 <div class="field full"><label for="description">Descrição</label><textarea id="description" maxlength="1200" required></textarea></div>
 <div class="field full"><label for="coverFile">Foto da capa (sem precisar de link)</label><div class="filebox"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="preview hidden" id="preview"><img id="previewImg" alt="Prévia da capa"><span id="previewText">Imagem selecionada</span></div></div><div class="muted" style="font-size:11px">Você também pode usar uma URL de imagem, se preferir. Máximo: 5 MB.</div></div>
 <div class="field full"><label for="cover">URL da capa (opcional)</label><input id="cover" type="url" placeholder="https://…"></div>
+<div class="field full"><label for="youtubeUrl">Link da gameplay no YouTube (opcional)</label><input id="youtubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=…"></div>
+<div class="field full"><label for="gameplayFile">Foto da gameplay (opcional)</label><div class="filebox"><input id="gameplayFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div><div class="muted" style="font-size:11px">Máximo: 5 MB. Também pode informar uma URL de imagem abaixo.</div></div>
+<div class="field full"><label for="gameplayImage">URL da foto da gameplay (opcional)</label><input id="gameplayImage" type="url" placeholder="https://…"></div>
 </div>
 <div class="row"><button class="primary" id="saveBtn" type="submit">Salvar jogo</button><button type="button" id="clearBtn">Limpar formulário</button></div>
 </form><div class="status" id="adminStatus" role="status"></div>
@@ -176,6 +179,7 @@ function initWelcome(){
 }
 
 function safeUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return ""}}
+function youtubeVideoId(value){try{const u=new URL(value);let id="";if(u.hostname==="youtu.be")id=u.pathname.split("/").filter(Boolean)[0]||"";else if(["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname))id=u.searchParams.get("v")||u.pathname.match(/\/(?:embed|shorts|live)\/([^/?]+)/)?.[1]||"";return /^[A-Za-z0-9_-]{11}$/.test(id)?id:""}catch{return ""}}
 function normalizeName(value){return (value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
 function renderGame(id,data){
  const article=document.createElement("article");article.className="game";
@@ -204,7 +208,7 @@ async function loadGames(){
  try{const snap=await getDocs(collection(db,"games"));allGames=[];snap.forEach(item=>{const data=item.data();if(normalizeName(data.name)==="jogo de teste")return;allGames.push({id:item.id,data})});displayGames()}
  catch(err){$("count").textContent="Não foi possível carregar o catálogo.";gamesEl.innerHTML='<div class="empty">Erro ao carregar o catálogo. ('+String(err.code||"erro")+')</div>'}
 }
-function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("coverFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
+function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("youtubeUrl").value=data.youtubeUrl||"";$("gameplayImage").value=data.gameplayImage||"";$("coverFile").value="";$("gameplayFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
 function clearForm(){$("gameForm").reset();$("gameId").value="";$("preview").classList.add("hidden")}
 async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catálogo?"))return;try{await deleteDoc(doc(db,"games",id));statusEl.textContent="Jogo excluído.";clearForm();await loadGames()}catch(e){statusEl.textContent="Não foi possível excluir: "+e.message}}
 $("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
@@ -213,14 +217,19 @@ $("loginBtn").addEventListener("click",async()=>{try{await signInWithPopup(auth,
 $("logoutBtn").addEventListener("click",()=>signOut(auth));$("clearBtn").addEventListener("click",clearForm);
 $("gameForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!isAdmin)return;
- const name=$("name").value.trim(),description=$("description").value.trim(),downloadUrl=safeUrl($("downloadUrl").value),coverUrl=safeUrl($("cover").value),file=$("coverFile").files[0],editingId=$("gameId").value;
+ const name=$("name").value.trim(),description=$("description").value.trim(),downloadUrl=safeUrl($("downloadUrl").value),coverUrl=safeUrl($("cover").value),file=$("coverFile").files[0],gameplayUrl=safeUrl($("gameplayImage").value),gameplayFile=$("gameplayFile").files[0],youtubeUrl=$("youtubeUrl").value.trim(),editingId=$("gameId").value;
  if(!name||!description||!downloadUrl){statusEl.textContent="Preencha nome, descrição e um link HTTP/HTTPS válido.";return}
  if($("cover").value.trim()&&!coverUrl&&!file){statusEl.textContent="A URL da capa não é válida.";return}
+  if($("gameplayImage").value.trim()&&!gameplayUrl&&!gameplayFile){statusEl.textContent="A URL da foto da gameplay não é válida.";return}
+  if(youtubeUrl&&!youtubeVideoId(youtubeUrl)){statusEl.textContent="Informe um link válido de vídeo do YouTube.";return}
  const saveBtn=$("saveBtn");saveBtn.disabled=true;statusEl.textContent=file?"Enviando imagem e salvando jogo…":"Salvando jogo…";
  try{
-  let cover=coverUrl;
-  if(file){if(file.size>5*1024*1024||!file.type.startsWith("image/"))throw new Error("Imagem inválida ou maior que 5 MB.");const imageForm=new FormData();imageForm.append("image",file);const imageResponse=await fetch(IMAGE_UPLOAD_WORKER,{method:"POST",body:imageForm});const imageResult=await imageResponse.json();if(!imageResponse.ok||!imageResult.success||!imageResult.url)throw new Error(imageResult.error||"Não foi possível enviar a capa ao ImgBB.");cover=safeUrl(imageResult.url);if(!cover)throw new Error("O ImgBB retornou um endereço de imagem inválido.")}
-  const data={name,description,cover,downloadUrl,updatedAt:serverTimestamp()};
+  let cover=coverUrl,gameplayImage=gameplayUrl;
+  const uploadImage=async imageFile=>{if(imageFile.size>5*1024*1024||!imageFile.type.startsWith("image/"))throw new Error("Imagem inválida ou maior que 5 MB.");const imageForm=new FormData();imageForm.append("image",imageFile);const imageResponse=await fetch(IMAGE_UPLOAD_WORKER,{method:"POST",body:imageForm});const imageResult=await imageResponse.json();if(!imageResponse.ok||!imageResult.success||!imageResult.url)throw new Error(imageResult.error||"Não foi possível enviar a imagem.");const url=safeUrl(imageResult.url);if(!url)throw new Error("O serviço retornou um endereço de imagem inválido.");return url};
+  if(file)cover=await uploadImage(file);
+  if(gameplayFile)gameplayImage=await uploadImage(gameplayFile);
+  if(!gameplayImage&&editingId){const old=allGames.find(g=>g.id===editingId);gameplayImage=old?.data.gameplayImage||""}
+  const data={name,description,cover,downloadUrl,youtubeUrl,gameplayImage,updatedAt:serverTimestamp()};
   if(editingId){await updateDoc(doc(db,"games",editingId),data);statusEl.textContent="Jogo atualizado!"}
   else{
    const same=allGames.find(g=>normalizeName(g.data.name)===normalizeName(name));
