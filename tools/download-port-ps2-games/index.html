@@ -28,30 +28,20 @@ body{padding-bottom:88px}
 .welcome-bar{margin:12px 0 0;padding:10px 13px;border:1px solid #25a8ff40;border-radius:10px;background:#101f32;color:#dce9d2;font-weight:750}
 
 
-.login-meme-overlay{position:fixed;inset:0;z-index:100;background:#02050af2;display:none;align-items:center;justify-content:center;padding:18px}
-.login-meme-overlay.show{display:flex}
-.login-meme-card{width:min(560px,100%);background:#101927;border:1px solid #25a8ff;border-radius:18px;padding:16px;box-shadow:0 20px 80px #000c;text-align:center}
-.login-meme-card h2{margin:2px 0 12px;font-size:22px}
-.login-meme-card img{display:block;width:100%;height:min(55vh,420px);object-fit:contain;background:#080d15;border-radius:12px}
-.login-meme-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:13px}
-.login-meme-actions button{min-width:120px}
-.login-meme-note{color:#a2adbd;font-size:12px;margin:9px 0 0}
+.login-meme-overlay{position:fixed;inset:0;z-index:100;background:#000;display:none;padding:0;margin:0;overflow:hidden}
+.login-meme-overlay.show{display:block}
+.login-meme-card{position:absolute;inset:0;width:100vw;height:100vh;margin:0;padding:0;border:0;border-radius:0;background:#000;box-shadow:none;overflow:hidden}
+.login-meme-card img{display:block;width:100%;height:100%;object-fit:cover;margin:0;padding:0;border:0;border-radius:0}
+#loginMemeAudio{display:none}
 
 </style>
 </head>
 <body>
 
 
-<div id="loginMemeOverlay" class="login-meme-overlay" role="dialog" aria-modal="true" aria-label="Meme surpresa">
+<div id="loginMemeOverlay" class="login-meme-overlay" aria-hidden="true">
  <div class="login-meme-card">
-  <div class="eyebrow">PROJECT-GPT · ACESSO NÃO AUTORIZADO</div>
-  <h2>Opa! Essa conta não é de administrador 😂</h2>
   <img id="loginMemeImage" alt="Meme aleatório">
-  <div class="login-meme-actions">
-   <button type="button" id="loginMemeSound">🔊 Ativar som</button>
-   <button type="button" id="loginMemeClose">Fechar</button>
-  </div>
-  <p class="login-meme-note" id="loginMemeCountdown">O meme some automaticamente em 40 segundos.</p>
   <audio id="loginMemeAudio" loop preload="none"></audio>
  </div>
 </div>
@@ -178,15 +168,13 @@ body{padding-bottom:88px}
  const box=document.getElementById("loginMemeOverlay");
  const image=document.getElementById("loginMemeImage");
  const audio=document.getElementById("loginMemeAudio");
- const sound=document.getElementById("loginMemeSound");
- const close=document.getElementById("loginMemeClose");
- const countdown=document.getElementById("loginMemeCountdown");
- let timer=null, interval=null, shown=false;
+ let timer=null, shown=false;
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  function stop(){
   box.classList.remove("show");
+  box.setAttribute("aria-hidden","true");
   audio.pause();audio.removeAttribute("src");audio.load();
-  clearTimeout(timer);clearInterval(interval);shown=false;
+  clearTimeout(timer);shown=false;
  }
  function show(){
   if(shown)return;shown=true;
@@ -194,17 +182,10 @@ body{padding-bottom:88px}
   audio.src=base+encodeURIComponent(pick(tracks));
   audio.load();
   box.classList.add("show");
-  let left=40;
-  countdown.textContent="O meme some automaticamente em "+left+" segundos.";
-  interval=setInterval(()=>{left--;countdown.textContent="O meme some automaticamente em "+left+" segundos.";if(left<=0)clearInterval(interval)},1000);
+  box.setAttribute("aria-hidden","false");
   timer=setTimeout(stop,40000);
-  audio.play().then(()=>{sound.textContent="Ⅱ Pausar som"}).catch(()=>{sound.textContent="🔊 Ativar som"});
+  audio.play().catch(()=>{});
  }
- sound.addEventListener("click",()=>{
-  if(audio.paused)audio.play().then(()=>sound.textContent="Ⅱ Pausar som").catch(()=>sound.textContent="Toque para tentar o som");
-  else{audio.pause();sound.textContent="🔊 Ativar som"}
- });
- close.addEventListener("click",stop);
  window.showLoginMeme=show;
 })();
 </script>
