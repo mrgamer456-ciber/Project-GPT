@@ -186,7 +186,7 @@ body{padding-bottom:88px}
  function stop(){
   box.classList.remove("show");
   audio.pause();audio.removeAttribute("src");audio.load();
-  clearTimeout(timer);clearInterval(interval);
+  clearTimeout(timer);clearInterval(interval);shown=false;
  }
  function show(){
   if(shown)return;shown=true;
