@@ -168,8 +168,12 @@ body{padding-bottom:88px}
  const box=document.getElementById("loginMemeOverlay");
  const image=document.getElementById("loginMemeImage");
  const audio=document.getElementById("loginMemeAudio");
+ const SEEN_KEY="ps2PortLoginMemeSeen";
  let timer=null, shown=false;
  const pick=list=>list[Math.floor(Math.random()*list.length)];
+ function alreadySeen(){
+  try{return localStorage.getItem(SEEN_KEY)==="1"}catch{return false}
+ }
  function stop(){
   box.classList.remove("show");
   box.setAttribute("aria-hidden","true");
@@ -177,7 +181,10 @@ body{padding-bottom:88px}
   clearTimeout(timer);shown=false;
  }
  function show(){
-  if(shown)return;shown=true;
+  if(shown||alreadySeen())return;
+  shown=true;
+  // Registra no navegador para não repetir ao fechar e voltar ao catálogo.
+  try{localStorage.setItem(SEEN_KEY,"1")}catch{}
   image.src=base+encodeURIComponent(pick(images));
   audio.src=base+encodeURIComponent(pick(tracks));
   audio.load();
