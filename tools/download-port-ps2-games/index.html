@@ -27,9 +27,34 @@ body{padding-bottom:88px}
 .welcome-box button{width:100%}
 .welcome-bar{margin:12px 0 0;padding:10px 13px;border:1px solid #25a8ff40;border-radius:10px;background:#101f32;color:#dce9d2;font-weight:750}
 
+
+.login-meme-overlay{position:fixed;inset:0;z-index:100;background:#02050af2;display:none;align-items:center;justify-content:center;padding:18px}
+.login-meme-overlay.show{display:flex}
+.login-meme-card{width:min(560px,100%);background:#101927;border:1px solid #25a8ff;border-radius:18px;padding:16px;box-shadow:0 20px 80px #000c;text-align:center}
+.login-meme-card h2{margin:2px 0 12px;font-size:22px}
+.login-meme-card img{display:block;width:100%;height:min(55vh,420px);object-fit:contain;background:#080d15;border-radius:12px}
+.login-meme-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.login-meme-actions button{min-width:120px}
+.login-meme-note{color:#a2adbd;font-size:12px;margin:9px 0 0}
+
 </style>
 </head>
 <body>
+
+
+<div id="loginMemeOverlay" class="login-meme-overlay" role="dialog" aria-modal="true" aria-label="Meme surpresa">
+ <div class="login-meme-card">
+  <div class="eyebrow">PROJECT-GPT · ACESSO NÃO AUTORIZADO</div>
+  <h2>Opa! Essa conta não é de administrador 😂</h2>
+  <img id="loginMemeImage" alt="Meme aleatório">
+  <div class="login-meme-actions">
+   <button type="button" id="loginMemeSound">🔊 Ativar som</button>
+   <button type="button" id="loginMemeClose">Fechar</button>
+  </div>
+  <p class="login-meme-note" id="loginMemeCountdown">O meme some automaticamente em 40 segundos.</p>
+  <audio id="loginMemeAudio" loop preload="none"></audio>
+ </div>
+</div>
 
 <div id="welcomeOverlay" class="welcome-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
  <div class="welcome-box">
@@ -131,6 +156,59 @@ body{padding-bottom:88px}
 <div class="legal">Este catálogo não hospeda jogos. Os links levam a serviços externos. Publique somente homebrew, demos, freeware ou conteúdo cuja distribuição você tenha autorização para compartilhar.</div>
 </main><footer>Project-GPT · PS2 Port Downloads</footer>
 </div>
+
+<script>
+(() => {
+ const base = "assets/login-memes/";
+ const images = [
+  "006abbd56c36c47362d24d281106ae60.jpg",
+  "231f8a27255c02e38ba5cc44970ad942.jpg",
+  "618b2c4cda2db1e0c4de6a0278eb8df0.jpg",
+  "692d0cc64fb5f62c111c5f6668196ad5.jpg",
+  "8ff7ebde36d4f73e3e5471a83f5bc7d0.jpg",
+  "IMG_0f1ad869-c9d1-4c09-b4fc-74d396392d8d.jpg",
+  "a121bcb631745811834e1716c0002f3b.jpg"
+ ];
+ const tracks = [
+  "Bandido quer 67 resenha  (ESTOURADO) - itz_jp739🇧🇷.mp3",
+  "PACIFICADORES EU QUERIA MUDAR (VERSÃO EXTENDIDA) - ESTOURADO - MEMES ESTOURADOS.mp3",
+  "TÁ TORCENDO CONTRA O MEU PROGRESSO (VERSÃO CURTA) - ESTOURADO - MEMES ESTOURADOS.mp3",
+  "aí aí zé da manga(estourado) - BACKUP MEMES1.mp3"
+ ];
+ const box=document.getElementById("loginMemeOverlay");
+ const image=document.getElementById("loginMemeImage");
+ const audio=document.getElementById("loginMemeAudio");
+ const sound=document.getElementById("loginMemeSound");
+ const close=document.getElementById("loginMemeClose");
+ const countdown=document.getElementById("loginMemeCountdown");
+ let timer=null, interval=null, shown=false;
+ const pick=list=>list[Math.floor(Math.random()*list.length)];
+ function stop(){
+  box.classList.remove("show");
+  audio.pause();audio.removeAttribute("src");audio.load();
+  clearTimeout(timer);clearInterval(interval);
+ }
+ function show(){
+  if(shown)return;shown=true;
+  image.src=base+encodeURIComponent(pick(images));
+  audio.src=base+encodeURIComponent(pick(tracks));
+  audio.load();
+  box.classList.add("show");
+  let left=40;
+  countdown.textContent="O meme some automaticamente em "+left+" segundos.";
+  interval=setInterval(()=>{left--;countdown.textContent="O meme some automaticamente em "+left+" segundos.";if(left<=0)clearInterval(interval)},1000);
+  timer=setTimeout(stop,40000);
+  audio.play().then(()=>{sound.textContent="Ⅱ Pausar som"}).catch(()=>{sound.textContent="🔊 Ativar som"});
+ }
+ sound.addEventListener("click",()=>{
+  if(audio.paused)audio.play().then(()=>sound.textContent="Ⅱ Pausar som").catch(()=>sound.textContent="Toque para tentar o som");
+  else{audio.pause();sound.textContent="🔊 Ativar som"}
+ });
+ close.addEventListener("click",stop);
+ window.showLoginMeme=show;
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
@@ -213,7 +291,7 @@ function clearForm(){$("gameForm").reset();$("gameId").value="";$("preview").cla
 async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catálogo?"))return;try{await deleteDoc(doc(db,"games",id));statusEl.textContent="Jogo excluído.";clearForm();await loadGames()}catch(e){statusEl.textContent="Não foi possível excluir: "+e.message}}
 $("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
 $("search").addEventListener("input",displayGames);
-$("loginBtn").addEventListener("click",async()=>{try{await signInWithPopup(auth,provider)}catch(e){alert("Não foi possível entrar: "+e.message)}});
+$("loginBtn").addEventListener("click",async()=>{try{await signInWithPopup(auth,provider)}catch(e){if(["auth/invalid-credential","auth/user-not-found","auth/wrong-password","auth/invalid-email","auth/user-disabled"].includes(e.code)){window.showLoginMeme?.()}alert("Não foi possível entrar: "+e.message)}});
 $("logoutBtn").addEventListener("click",()=>signOut(auth));$("clearBtn").addEventListener("click",clearForm);
 $("gameForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!isAdmin)return;
@@ -240,7 +318,7 @@ $("gameForm").addEventListener("submit",async event=>{
  }catch(e){statusEl.textContent="Falha ao salvar: "+(e.code||e.message||"erro");if(e.code==="storage/unauthorized"||e.code==="storage/unknown")statusEl.textContent+=" — confira se o Firebase Storage foi ativado e se as regras foram publicadas."}
  finally{saveBtn.disabled=false}
 });
-onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin){$("adminEmail").textContent=user.email;await refreshStats()}else{if(user)$("loginBtn").disabled=false;trackMetric("visits")}await loadGames()});
+onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;if(user&&!isAdmin)window.showLoginMeme?.();$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin){$("adminEmail").textContent=user.email;await refreshStats()}else{if(user)$("loginBtn").disabled=false;trackMetric("visits")}await loadGames()});
 initWelcome();
 loadGames();
 </script>
