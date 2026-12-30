@@ -294,7 +294,7 @@ function displayGames(){
 }
 async function loadGames(){
  $("count").textContent="Carregando catálogo…";
- try{const snap=await getDocs(collection(db,"games"));allGames=[];snap.forEach(item=>{const data=item.data();if(normalizeName(data.name)==="jogo de teste")return;allGames.push({id:item.id,data})});displayGames()}
+ try{const snap=await getDocs(collection(db,"games"));allGames=[];snap.forEach(item=>{const data=item.data();if(normalizeName(data.name)==="jogo de teste")return;allGames.push({id:item.id,data})});if(isAdmin){const protectedGame=allGames.find(g=>normalizeName(g.data.name).includes("god of war 3 mod"));if(protectedGame&&typeof protectedGame.data.downloadPasswordEnabled==="undefined"){const initialHash=await hashPassword("GOW3MOD");await updateDoc(doc(db,"games",protectedGame.id),{downloadPasswordEnabled:true,downloadPasswordHash:initialHash,updatedAt:serverTimestamp()});protectedGame.data.downloadPasswordEnabled=true;protectedGame.data.downloadPasswordHash=initialHash;}}displayGames()}
  catch(err){$("count").textContent="Não foi possível carregar o catálogo.";gamesEl.innerHTML='<div class="empty">Erro ao carregar o catálogo. ('+String(err.code||"erro")+')</div>'}
 }
 function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("youtubeUrl").value=data.youtubeUrl||"";$("gameplayImage").value=data.gameplayImage||"";$("gamePasswordEnabled").checked=!!data.downloadPasswordEnabled;$("gamePassword").value="";$("coverFile").value="";$("gameplayFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
