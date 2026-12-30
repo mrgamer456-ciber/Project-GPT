@@ -176,18 +176,32 @@ body{padding-bottom:88px}
   audio.pause();audio.removeAttribute("src");audio.load();
   clearTimeout(timer);shown=false;
  }
+ function prepareAudio(){
+  // Desbloqueia o elemento de áudio durante o toque no botão de login (Chrome Android).
+  audio.muted=true;
+  audio.src=base+encodeURIComponent(tracks[0]);
+  audio.load();
+  const unlock=audio.play();
+  if(unlock&&typeof unlock.then==="function"){
+   unlock.then(()=>{audio.pause();audio.currentTime=0;audio.muted=false;}).catch(()=>{audio.muted=false;});
+  }else audio.muted=false;
+ }
  function show(){
-  // Cada nova tentativa que falhar pode mostrar um novo meme.
+  // Cada tentativa que falhar pode mostrar um meme e uma faixa aleatória.
   if(shown)return;
   shown=true;
   image.src=base+encodeURIComponent(pick(images));
+  audio.pause();
+  audio.muted=false;
+  audio.volume=1;
   audio.src=base+encodeURIComponent(pick(tracks));
   audio.load();
   box.classList.add("show");
   box.setAttribute("aria-hidden","false");
   timer=setTimeout(stop,40000);
-  audio.play().catch(()=>{});
+  audio.play().catch(err=>console.warn("Áudio do meme não iniciou:",err.name,err.message));
  }
+ window.prepareLoginMemeAudio=prepareAudio;
  window.showLoginMeme=show;
 })();
 </script>
@@ -275,7 +289,7 @@ async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catál
 $("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
 $("search").addEventListener("input",displayGames);
 let loginAttemptInProgress=false;
-$("loginBtn").addEventListener("click",async()=>{loginAttemptInProgress=true;try{await signInWithPopup(auth,provider)}catch(e){loginAttemptInProgress=false;if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")window.showLoginMeme?.();alert("Não foi possível entrar: "+e.message)}});
+$("loginBtn").addEventListener("click",async()=>{loginAttemptInProgress=true;window.prepareLoginMemeAudio?.();try{await signInWithPopup(auth,provider)}catch(e){loginAttemptInProgress=false;if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")window.showLoginMeme?.();alert("Não foi possível entrar: "+e.message)}});
 $("logoutBtn").addEventListener("click",()=>signOut(auth));$("clearBtn").addEventListener("click",clearForm);
 $("gameForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!isAdmin)return;
