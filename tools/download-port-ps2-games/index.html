@@ -131,12 +131,12 @@ body{padding-bottom:88px}
 <div class="row" style="justify-content:space-between"><div><h2>Área do administrador</h2><div class="muted" id="adminEmail"></div></div><button id="logoutBtn">Sair</button></div>
 <p class="muted">Publique apenas conteúdo gratuito, criado por você ou cuja distribuição esteja autorizada.</p>
 <div class="statsbox"><div class="statcard"><small>Visitas ao catálogo · entradas</small><strong id="totalVisits">—</strong></div><div class="statcard"><small>Cliques em downloads</small><strong id="totalDownloads">—</strong></div></div><div class="row" style="margin-bottom:15px"><button type="button" id="refreshStats">Atualizar contagens</button></div>
-<section class="access-settings"><h3>🔐 Senha para downloads</h3><p class="muted" style="font-size:12px;margin:4px 0 12px">Opcional: o catálogo continua aberto. A senha só será solicitada quando alguém clicar em BAIXAR.</p><label style="display:flex;gap:9px;align-items:center"><input id="accessEnabled" type="checkbox" style="width:auto"> Exigir senha ao baixar jogos</label><div class="field"><label for="catalogPassword">Definir ou trocar senha</label><input id="catalogPassword" type="password" minlength="4" autocomplete="new-password" placeholder="Digite uma senha (mínimo 4 caracteres)"></div><div class="hint">Se deixar em branco, a senha atual será mantida. Para remover a proteção, desmarque a opção e salve.</div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="saveAccessSettings">Salvar opções de senha</button></div><div class="status" id="accessAdminStatus" role="status"></div></section>
+
 <form id="gameForm">
 <input type="hidden" id="gameId">
 <div class="formgrid">
 <div class="field"><label for="name">Nome do jogo</label><input id="name" maxlength="90" required></div>
-<div class="field"><label for="downloadUrl">Link de download autorizado</label><input id="downloadUrl" type="url" placeholder="https://…" required></div>
+<div class="field"><label for="downloadUrl">Link de download autorizado</label><input id="downloadUrl" type="url" placeholder="https://…" required></div><div class="field full"><label style="display:flex;gap:9px;align-items:center"><input id="gamePasswordEnabled" type="checkbox" style="width:auto"> Exigir senha para este jogo</label><input id="gamePassword" type="password" minlength="4" autocomplete="new-password" placeholder="Senha deste jogo (deixe vazio para manter a atual)"><div class="muted" style="font-size:11px">A proteção vale somente para este jogo. Desmarque para liberar o download.</div></div>
 <div class="field full"><label for="description">Descrição</label><textarea id="description" maxlength="1200" required></textarea></div>
 <div class="field full"><label for="coverFile">Foto da capa (sem precisar de link)</label><div class="filebox"><input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="preview hidden" id="preview"><img id="previewImg" alt="Prévia da capa"><span id="previewText">Imagem selecionada</span></div></div><div class="muted" style="font-size:11px">Você também pode usar uma URL de imagem, se preferir. Máximo: 5 MB.</div></div>
 <div class="field full"><label for="cover">URL da capa (opcional)</label><input id="cover" type="url" placeholder="https://…"></div>
@@ -239,12 +239,9 @@ const $ = id => document.getElementById(id), gamesEl = $("games"), statusEl = $(
 let isAdmin = false, allGames = [];
 
 const statsRef = doc(db,"siteStats","ps2PortDownloads");
-const accessSettingsRef=doc(db,"siteSettings","ps2PortAccess");
-let accessSettings={enabled:false,passwordHash:""};
-const ACCESS_UNLOCK_KEY="ps2PortDownloadsUnlocked";
+const ACCESS_UNLOCK_KEY="ps2PortGameUnlock:";
 async function hashPassword(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");}
-async function loadAccessSettings(){try{const snap=await getDoc(accessSettingsRef);accessSettings=snap.exists()?{enabled:!!snap.data().enabled,passwordHash:String(snap.data().passwordHash||"")}:{enabled:false,passwordHash:""};}catch(err){console.warn("Configuração de senha indisponível:",err.code||err.message);accessSettings={enabled:false,passwordHash:""};} $("accessEnabled").checked=accessSettings.enabled;}
-async function authorizeDownload(){try{const snap=await getDoc(accessSettingsRef);const settings=snap.exists()?snap.data():{};if(!settings.enabled||!settings.passwordHash)return true;const hash=String(settings.passwordHash);if(sessionStorage.getItem(ACCESS_UNLOCK_KEY)===hash)return true;const password=window.prompt("🔒 Este download está protegido. Digite a senha definida pelo administrador:");if(password===null)return false;const attempt=await hashPassword(password);if(attempt!==hash){alert("Senha incorreta. O download não foi iniciado.");return false;}sessionStorage.setItem(ACCESS_UNLOCK_KEY,hash);return true;}catch(err){alert("Não foi possível verificar a senha agora. Tente novamente.");return false;}}
+async function authorizeDownload(gameId){try{const snap=await getDoc(doc(db,"games",gameId));if(!snap.exists())throw new Error("Jogo não encontrado.");const data=snap.data();if(!data.downloadPasswordEnabled||!data.downloadPasswordHash)return true;const hash=String(data.downloadPasswordHash);const key=ACCESS_UNLOCK_KEY+gameId+":"+hash;if(sessionStorage.getItem(key)===hash)return true;const password=window.prompt("🔒 Este jogo está protegido. Digite a senha para continuar:");if(password===null)return false;const attempt=await hashPassword(password);if(attempt!==hash){alert("Senha incorreta. O download não foi iniciado.");return false;}sessionStorage.setItem(key,hash);return true;}catch(err){console.warn("Falha ao verificar senha do jogo:",err.code||err.message);alert("Não foi possível verificar a proteção deste jogo ("+(err.code||"erro") +"). Confira sua conexão e tente novamente.");return false;}}
 async function trackMetric(field){try{await setDoc(statsRef,{[field]:increment(1)},{merge:true})}catch(err){console.warn("Contagem não registrada:",err.code||err.message)}}
 async function refreshStats(){if(!isAdmin)return;try{const snap=await getDoc(statsRef);const data=snap.exists()?snap.data():{};$("totalVisits").textContent=Number(data.visits||0).toLocaleString("pt-BR");$("totalDownloads").textContent=Number(data.downloads||0).toLocaleString("pt-BR")}catch(err){$("totalVisits").textContent="—";$("totalDownloads").textContent="Verifique as regras do Firestore";console.warn(err)}}
 $("refreshStats").addEventListener("click",refreshStats);
@@ -284,7 +281,7 @@ function renderGame(id,data){
  const desc=document.createElement("p");desc.textContent=data.description||"";
  body.append(title,desc);
  const actions=document.createElement("div");actions.className="actions";const detail=document.createElement("a");detail.className="details";detail.href="game.html?game="+encodeURIComponent(id);detail.textContent="VER PROJETO ↗";actions.append(detail);const link=safeUrl(data.downloadUrl||"");
- if(link){const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener noreferrer";a.textContent="BAIXAR ↗";a.addEventListener("click",async event=>{event.preventDefault();if(!(await authorizeDownload()))return;if(!isAdmin)trackMetric("downloads");window.open(link,"_blank","noopener,noreferrer")});actions.append(a)}
+ if(link){const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener noreferrer";a.textContent="BAIXAR ↗";a.addEventListener("click",async event=>{event.preventDefault();if(!(await authorizeDownload(id)))return;if(!isAdmin)trackMetric("downloads");window.open(link,"_blank","noopener,noreferrer")});actions.append(a)}
  if(isAdmin){const edit=document.createElement("button");edit.textContent="Editar";edit.addEventListener("click",()=>fillForm(id,data));const del=document.createElement("button");del.className="danger";del.textContent="Excluir";del.addEventListener("click",()=>removeGame(id));actions.append(edit,del)}
  body.append(actions);article.append(wrap,body);gamesEl.append(article);
 }
@@ -300,8 +297,8 @@ async function loadGames(){
  try{const snap=await getDocs(collection(db,"games"));allGames=[];snap.forEach(item=>{const data=item.data();if(normalizeName(data.name)==="jogo de teste")return;allGames.push({id:item.id,data})});displayGames()}
  catch(err){$("count").textContent="Não foi possível carregar o catálogo.";gamesEl.innerHTML='<div class="empty">Erro ao carregar o catálogo. ('+String(err.code||"erro")+')</div>'}
 }
-function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("youtubeUrl").value=data.youtubeUrl||"";$("gameplayImage").value=data.gameplayImage||"";$("coverFile").value="";$("gameplayFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
-function clearForm(){$("gameForm").reset();$("gameId").value="";$("preview").classList.add("hidden")}
+function fillForm(id,data){$("gameId").value=id;$("name").value=data.name||"";$("description").value=data.description||"";$("cover").value=data.cover||"";$("downloadUrl").value=data.downloadUrl||"";$("youtubeUrl").value=data.youtubeUrl||"";$("gameplayImage").value=data.gameplayImage||"";$("gamePasswordEnabled").checked=!!data.downloadPasswordEnabled;$("gamePassword").value="";$("coverFile").value="";$("gameplayFile").value="";$("preview").classList.add("hidden");$("adminPanel").scrollIntoView({behavior:"smooth"})}
+function clearForm(){$("gameForm").reset();$("gameId").value="";$("gamePasswordEnabled").checked=false;$("gamePassword").value="";$("preview").classList.add("hidden")}
 async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catálogo?"))return;try{await deleteDoc(doc(db,"games",id));statusEl.textContent="Jogo excluído.";clearForm();await loadGames()}catch(e){statusEl.textContent="Não foi possível excluir: "+e.message}}
 $("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
 $("search").addEventListener("input",displayGames);
@@ -322,7 +319,7 @@ $("gameForm").addEventListener("submit",async event=>{
   if(file)cover=await uploadImage(file);
   if(gameplayFile)gameplayImage=await uploadImage(gameplayFile);
   if(!gameplayImage&&editingId){const old=allGames.find(g=>g.id===editingId);gameplayImage=old?.data.gameplayImage||""}
-  const data={name,description,cover,downloadUrl,youtubeUrl,gameplayImage,updatedAt:serverTimestamp()};
+  const previous=editingId?allGames.find(g=>g.id===editingId)?.data:null;const passwordEnabled=$("gamePasswordEnabled").checked;const typedPassword=$("gamePassword").value;if(passwordEnabled&&!typedPassword&&!(previous&&previous.downloadPasswordHash)){statusEl.textContent="Digite uma senha para proteger este jogo.";return}const passwordHash=typedPassword?await hashPassword(typedPassword):(previous?.downloadPasswordHash||"");const data={name,description,cover,downloadUrl,youtubeUrl,gameplayImage,downloadPasswordEnabled:passwordEnabled,downloadPasswordHash:passwordEnabled?passwordHash:"",updatedAt:serverTimestamp()};
   if(editingId){await updateDoc(doc(db,"games",editingId),data);statusEl.textContent="Jogo atualizado!"}
   else{
    const same=allGames.find(g=>normalizeName(g.data.name)===normalizeName(name));
@@ -335,7 +332,6 @@ $("gameForm").addEventListener("submit",async event=>{
 });
 onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;if(isAdmin)window.stopLoginMemeAudio?.();if(loginAttemptInProgress&&user&&!isAdmin)window.showLoginMeme?.();loginAttemptInProgress=false;$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin){$("adminEmail").textContent=user.email;await refreshStats()}else{if(user)$("loginBtn").disabled=false;trackMetric("visits")}await loadGames()});
 initWelcome();
-loadAccessSettings();
 loadGames();
 </script>
 </body>
