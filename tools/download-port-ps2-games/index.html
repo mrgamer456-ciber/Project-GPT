@@ -274,7 +274,8 @@ function clearForm(){$("gameForm").reset();$("gameId").value="";$("preview").cla
 async function removeGame(id){if(!isAdmin||!confirm("Excluir este jogo do catálogo?"))return;try{await deleteDoc(doc(db,"games",id));statusEl.textContent="Jogo excluído.";clearForm();await loadGames()}catch(e){statusEl.textContent="Não foi possível excluir: "+e.message}}
 $("coverFile").addEventListener("change",()=>{const file=$("coverFile").files[0];if(!file){$("preview").classList.add("hidden");return}if(!file.type.startsWith("image/")){statusEl.textContent="Escolha um arquivo de imagem."; $("coverFile").value="";return}if(file.size>5*1024*1024){statusEl.textContent="A imagem precisa ter no máximo 5 MB."; $("coverFile").value="";return} $("previewImg").src=URL.createObjectURL(file);$("previewText").textContent=file.name;$("preview").classList.remove("hidden")});
 $("search").addEventListener("input",displayGames);
-$("loginBtn").addEventListener("click",async()=>{try{await signInWithPopup(auth,provider)}catch(e){if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")window.showLoginMeme?.();alert("Não foi possível entrar: "+e.message)}});
+let loginAttemptInProgress=false;
+$("loginBtn").addEventListener("click",async()=>{loginAttemptInProgress=true;try{await signInWithPopup(auth,provider)}catch(e){loginAttemptInProgress=false;if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request")window.showLoginMeme?.();alert("Não foi possível entrar: "+e.message)}});
 $("logoutBtn").addEventListener("click",()=>signOut(auth));$("clearBtn").addEventListener("click",clearForm);
 $("gameForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!isAdmin)return;
@@ -301,7 +302,7 @@ $("gameForm").addEventListener("submit",async event=>{
  }catch(e){statusEl.textContent="Falha ao salvar: "+(e.code||e.message||"erro");if(e.code==="storage/unauthorized"||e.code==="storage/unknown")statusEl.textContent+=" — confira se o Firebase Storage foi ativado e se as regras foram publicadas."}
  finally{saveBtn.disabled=false}
 });
-onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;if(user&&!isAdmin)window.showLoginMeme?.();$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin){$("adminEmail").textContent=user.email;await refreshStats()}else{if(user)$("loginBtn").disabled=false;trackMetric("visits")}await loadGames()});
+onAuthStateChanged(auth,async user=>{isAdmin=!!user&&user.email===ADMIN_EMAIL&&user.emailVerified===true;if(loginAttemptInProgress&&user&&!isAdmin)window.showLoginMeme?.();loginAttemptInProgress=false;$("adminPanel").classList.toggle("hidden",!isAdmin);$("loginBtn").textContent=user?(isAdmin?"Administrador conectado":"Conta sem permissão"):"Entrar como administrador";$("loginBtn").disabled=!!user;if(isAdmin){$("adminEmail").textContent=user.email;await refreshStats()}else{if(user)$("loginBtn").disabled=false;trackMetric("visits")}await loadGames()});
 initWelcome();
 loadGames();
 </script>
