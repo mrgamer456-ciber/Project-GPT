@@ -207,30 +207,20 @@
     if (!selectedSections.length || selectedSections.some(section => !section))
       fail("Número de seção fora do intervalo.");
     const totalNeeded = selectedSections.reduce((sum, section) => sum + section.samples, 0);
-    // Pequenas diferenças podem surgir no WAV exportado pelo vgmstream.
-    // Ajusta automaticamente até 100 ms: completa com silêncio se faltar áudio
-    // ou corta o excedente. Diferenças maiores continuam sendo erro.
-    const SAMPLE_TOLERANCE = 3600;
+    // Ajuste exato de duração: corta qualquer excedente ou completa com silêncio.
+    // A comparação é feita em amostras, não em segundos arredondados.
     const sampleDifference = totalNeeded - wav.samples;
     let adjustedSamples = 0;
-    if (sampleDifference !== 0 && Math.abs(sampleDifference) <= SAMPLE_TOLERANCE) {
+    if (sampleDifference !== 0) {
       const adjustedChannels = wav.channels.map(channel => {
         const adjusted = new Int16Array(totalNeeded);
         adjusted.set(channel.subarray(0, totalNeeded));
-        // Int16Array já inicia zerado: as amostras ausentes viram silêncio.
+        // O buffer novo é zerado: qualquer trecho que faltar vira silêncio.
         return adjusted;
       });
       wav.channels = adjustedChannels;
       wav.samples = totalNeeded;
       adjustedSamples = sampleDifference;
-    } else if (sampleDifference !== 0) {
-      const expectedDuration = totalNeeded / 36000, actualDuration = wav.samples / 36000;
-      fail((replaceAll ? "A trilha completa precisa" : "A seção precisa") + " de " +
-        totalNeeded.toLocaleString("pt-BR") + " amostras (" + expectedDuration.toFixed(3) +
-        " s), mas o WAV tem " + wav.samples.toLocaleString("pt-BR") + " (" +
-        actualDuration.toFixed(3) + " s). " +
-        (replaceAll ? "Confira se o WAV corresponde à trilha completa." :
-          "Se esse WAV contém a trilha inteira, selecione 'Todas as seções (trilha completa)'."));
     }
     const allBlocks = selectedSections.map(section => section.chunks.filter(c => c.id === "SCDl"));
     if (allBlocks.some(blocks => !blocks.length)) fail("Uma das seções selecionadas não possui áudio SCDl.");
