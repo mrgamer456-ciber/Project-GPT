@@ -17,10 +17,10 @@
     }return tags;
   }
   function parseDat(input){
-    const b=input instanceof Uint8Array?input:new Uint8Array(input),clips=[];let cursor=0;
+    const b=input instanceof Uint8Array?input:new Uint8Array(input),clips=[];let cursor=0,trailingOffset=b.length;
     while(true){
       while(cursor<b.length&&b[cursor]===0)cursor++;
-      const start=findSig(b,'SCHl',cursor);if(start<0)break;
+      const start=findSig(b,'SCHl',cursor);if(start<0){trailingOffset=cursor;break;}
       if(start!==cursor)throw Error('Dados inesperados entre trechos de áudio.');
       if(start+8>b.length)throw Error('SCHl truncado.');
       const hs=u32(b,start+4),he=start+hs;
@@ -54,13 +54,14 @@
       if(blocks.length!==expectedBlocks)throw Error('Quantidade de blocos não confere com SCCl.');
       clips.push({start,end:p,samples:samplesDeclared,blocks,pcmFrames,adpcmFrames});
       cursor=p;while(cursor<b.length&&b[cursor]===0)cursor++;
-      if(cursor>=b.length||sig(b,cursor)!=='SCHl')break;
+      if(cursor>=b.length){trailingOffset=b.length;break;}
+      if(sig(b,cursor)!=='SCHl'){trailingOffset=cursor;break;}
     }
     if(!clips.length)throw Error('Nenhum trecho SCHl foi encontrado.');
     const totalSamples=clips.reduce((n,c)=>n+c.samples,0);
     return {bytes:b.length,clips,totalSamples,totalBlocks:clips.reduce((n,c)=>n+c.blocks.length,0),
       pcmFrames:clips.reduce((n,c)=>n+c.pcmFrames,0),adpcmFrames:clips.reduce((n,c)=>n+c.adpcmFrames,0),
-      trailingBytes:b.length-clips[clips.length-1].end};
+      trailingBytes:b.length-trailingOffset,trailingPaddingBytes:trailingOffset-clips[clips.length-1].end};
   }
   function roundEven(x){const f=Math.floor(x),r=x-f;return r<.5?f:r>.5?f+1:(f%2===0?f:f+1);}
   function encodeFrame(x,h1,h2){
