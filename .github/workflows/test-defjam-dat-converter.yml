@@ -1,0 +1,28 @@
+name: Test Def Jam PS2 DAT converter
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/defjam-dat-converter/**'
+      - 'def-jam-projeto/533.dat'
+      - 'def-jam-projeto/533.wav'
+      - '.github/workflows/test-defjam-dat-converter.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax
+        run: |
+          node --check tools/defjam-dat-converter/ea_dat_converter.js
+          node --check tools/defjam-dat-converter/test_synthetic.cjs
+          node --check tools/defjam-dat-converter/test_real_533.cjs
+      - name: Synthetic DAT test
+        working-directory: tools/defjam-dat-converter
+        run: node test_synthetic.cjs
+      - name: Real 533 DAT + WAV end-to-end test
+        working-directory: tools/defjam-dat-converter
+        run: node test_real_533.cjs
