@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Def Jam DAT Converter — Project-GPT</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111b2d;--line:#243b5b;--blue:#55b8ff;--text:#edf6ff;--muted:#a7b8ce;--good:#71e0ad;--bad:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14294a 0,#080d18 55%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;padding:24px 14px}
+main{max-width:760px;margin:auto}.brand{color:var(--blue);font-size:13px;letter-spacing:.16em;font-weight:800}.hero{margin:8px 0 20px}.hero h1{font-size:clamp(27px,6vw,40px);line-height:1.1;margin:6px 0 10px}.hero p{color:var(--muted);margin:0;max-width:650px}
+.panel{background:linear-gradient(145deg,rgba(21,34,55,.97),rgba(13,22,38,.97));border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 34px #0005}.field{display:block;margin:14px 0}.field span{display:block;font-weight:700;margin-bottom:7px}.field small{display:block;color:var(--muted);margin-top:5px}.field input{width:100%;padding:13px;border:1px dashed #41648d;border-radius:12px;background:#091322;color:var(--text);font:inherit}
+button,.download{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:linear-gradient(100deg,#1687db,#36b8ff);color:#001427;font-weight:800;font-size:16px;padding:13px 20px;text-decoration:none;cursor:pointer;width:100%;margin-top:8px}button:disabled{opacity:.45;cursor:not-allowed}.status{padding:12px 14px;border-radius:12px;background:#091322;border:1px solid var(--line);color:var(--muted);margin-top:14px;white-space:pre-wrap}.status.good{color:var(--good);border-color:#28664f}.status.bad{color:var(--bad);border-color:#744040}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.stat{padding:12px;background:#0a1423;border:1px solid #1f3552;border-radius:12px}.stat b{display:block;font-size:20px;color:var(--blue)}.stat small{color:var(--muted)}.download[hidden],.stats[hidden]{display:none}.note{color:var(--muted);font-size:13px;margin:14px 2px 0}.steps{padding-left:20px;color:var(--muted)}.steps li{margin:5px 0}footer{text-align:center;color:#8194ae;font-size:12px;padding:20px 0}
+</style></head>
+<body><main>
+<div class="brand">PROJECT-GPT · DEF JAM: FIGHT FOR NY</div>
+<header class="hero"><h1>WAV → DAT Converter</h1><p>Substitua o áudio dos trechos SCHl do DAT de PS2, mantendo os blocos, os quadros PCM/ADPCM e os metadados originais. O resultado é somente um arquivo .dat.</p></header>
+<section class="panel">
+<label class="field"><span>1. DAT original</span><input id="datFile" type="file" accept=".dat,application/octet-stream"><small>Selecione o DAT original do jogo. Ele serve de molde para preservar os trechos e seus blocos.</small></label>
+<label class="field"><span>2. WAV substituto</span><input id="wavFile" type="file" accept=".wav,audio/wav"><small>WAV PCM, 16 bits, mono, 36.000 Hz. O áudio será convertido para 24.000 Hz.</small></label>
+<button id="convert" disabled>Converter e gerar DAT</button>
+<div id="status" class="status" role="status">Selecione o DAT e o WAV para começar.</div>
+<div id="stats" class="stats" hidden>
+<div class="stat"><b id="clips">—</b><small>trechos de áudio</small></div><div class="stat"><b id="blocks">—</b><small>blocos SCDl</small></div>
+<div class="stat"><b id="duration">—</b><small>duração total</small></div><div class="stat"><b id="frames">—</b><small>quadros PCM / ADPCM</small></div>
+</div>
+<a id="download" class="download" hidden>Baixar DAT convertido</a>
+<p class="note">Todo o processamento acontece neste navegador. Nenhum arquivo é enviado a um servidor. O conversor preserva o tamanho do DAT e não cria nem altera HDR.</p>
+</section>
+<section class="panel"><b>Como usar</b><ol class="steps"><li>Escolha o DAT original e o WAV com os áudios na mesma ordem dos trechos.</li><li>O conversor ajusta a duração total: corta o excesso ou completa o final com silêncio.</li><li>Baixe o DAT gerado e mantenha uma cópia do original para restaurar.</li></ol></section>
+<footer>Project-GPT · Ferramenta experimental para Def Jam: Fight for NY (PS2)</footer>
+</main>
+<script src="ea_dat_converter.js"></script>
+<script>
+const datInput=document.getElementById('datFile'),wavInput=document.getElementById('wavFile'),button=document.getElementById('convert'),statusBox=document.getElementById('status'),download=document.getElementById('download'),stats=document.getElementById('stats');
+let downloadUrl=null;
+function updateButton(){button.disabled=!(datInput.files.length&&wavInput.files.length);}
+datInput.addEventListener('change',updateButton);wavInput.addEventListener('change',updateButton);
+function setStatus(message,kind){statusBox.textContent=message;statusBox.className='status '+(kind||'');}
+function toInt16(floatSamples){const out=new Int16Array(floatSamples.length);for(let i=0;i<out.length;i++){const v=Math.max(-1,Math.min(1,floatSamples[i]));out[i]=v<0?Math.round(v*32768):Math.round(v*32767);}return out;}
+async function resample24k(input){
+ const length=Math.ceil(input.length*2/3),Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ if(!Offline)return EADatConverter.resampleLinear(input,length);
+ const ctx=new Offline(1,length,24000),buffer=ctx.createBuffer(1,input.length,36000),channel=buffer.getChannelData(0);
+ for(let i=0;i<input.length;i++)channel[i]=input[i]/32768;
+ const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);source.start(0);
+ return toInt16((await ctx.startRendering()).getChannelData(0));
+}
+button.addEventListener('click',async()=>{
+ button.disabled=true;download.hidden=true;stats.hidden=true;if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=null;}
+ try{
+  setStatus('Lendo e validando o DAT original…');
+  const original=new Uint8Array(await datInput.files[0].arrayBuffer()),info=EADatConverter.parseDat(original);
+  setStatus('Lendo o WAV e convertendo de 36.000 para 24.000 Hz…');
+  const wav=EADatConverter.parseWav(await wavInput.files[0].arrayBuffer()),resampled=await resample24k(wav),fit=EADatConverter.fitSamples(resampled,info.totalSamples);
+  setStatus('Codificando EA-XA V2 e reconstruindo os trechos…');
+  await new Promise(resolve=>setTimeout(resolve,30));
+  const result=EADatConverter.encodeDat(original,fit.samples),check=EADatConverter.parseDat(result.data);
+  if(result.data.length!==original.length||check.totalSamples!==info.totalSamples)throw Error('A validação final do DAT falhou.');
+  downloadUrl=URL.createObjectURL(new Blob([result.data],{type:'application/octet-stream'}));
+  const base=datInput.files[0].name.replace(/\.dat$/i,'');download.href=downloadUrl;download.download=base+'-convertido.dat';download.hidden=false;
+  document.getElementById('clips').textContent=info.clips.length;
+  document.getElementById('blocks').textContent=info.totalBlocks.toLocaleString('pt-BR');
+  document.getElementById('duration').textContent=(info.totalSamples/24000).toFixed(2)+' s';
+  document.getElementById('frames').textContent=info.pcmFrames+' / '+info.adpcmFrames.toLocaleString('pt-BR');stats.hidden=false;
+  let adjustment='A duração já estava ajustada.';
+  if(fit.silence)adjustment='Foram adicionadas '+fit.silence+' amostras de silêncio.';
+  if(fit.trimmed)adjustment='Foram cortadas '+fit.trimmed+' amostras excedentes.';
+  setStatus('Conversão concluída.\nDAT original: '+original.length.toLocaleString('pt-BR')+' bytes\nDAT gerado: '+result.data.length.toLocaleString('pt-BR')+' bytes\n'+adjustment+'\nO tamanho e a estrutura dos blocos foram preservados.','good');
+ }catch(error){console.error(error);setStatus('Não foi possível converter: '+(error&&error.message?error.message:String(error)),'bad');}
+ finally{button.disabled=!(datInput.files.length&&wavInput.files.length);}
+});
+</script></body></html>
