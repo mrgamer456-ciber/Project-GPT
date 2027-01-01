@@ -4,19 +4,30 @@ import { ERROR_UNKNOWN_MESSAGE_TYPE, ERROR_NOT_LOADED, ERROR_IMPORT_FAILURE } fr
 let ffmpeg;
 
 async function load(config = {}) {
-  let coreURL = config.coreURL || CORE_URL;
+  const coreURL = config.coreURL || CORE_URL;
+  const wasmURL = config.wasmURL || coreURL.replace(/.js(?:#.*)?$/g, ".wasm");
+  const workerURL = config.workerURL || coreURL.replace(/.js(?:#.*)?$/g, ".worker.js");
+
+  // This is a module worker, so importScripts() is unavailable. The FFmpeg
+  // core distributed in the UMD folder has no ESM default export. Import its
+  // source as a module and expose the generated factory on the worker scope.
+  const response = await fetch(coreURL);
+  if (!response.ok) throw new Error(`Não foi possível baixar ffmpeg-core.js: HTTP ${response.status}`);
+  const source = await response.text();
+  const wrappedSource = source + "\n;self.createFFmpegCore = createFFmpegCore;";
+  const coreBlob = new Blob([wrappedSource], { type: "text/javascript" });
+  const coreModuleURL = URL.createObjectURL(coreBlob);
+
   try {
-    importScripts(coreURL);
-  } catch {
-    try {
-      self.createFFmpegCore = (await import(/* webpackIgnore: true */ coreURL)).default;
-      if (!self.createFFmpegCore) throw ERROR_IMPORT_FAILURE;
-    } catch (e) {
-      throw ERROR_IMPORT_FAILURE;
-    }
+    await import(/* webpackIgnore: true */ coreModuleURL);
+  } finally {
+    URL.revokeObjectURL(coreModuleURL);
   }
-  const wasmURL = config.wasmURL || coreURL.replace(/.js$/g, ".wasm");
-  const workerURL = config.workerURL || coreURL.replace(/.js$/g, ".worker.js");
+
+  if (typeof self.createFFmpegCore !== "function") {
+    throw ERROR_IMPORT_FAILURE;
+  }
+
   ffmpeg = await self.createFFmpegCore({
     mainScriptUrlOrBlob: `${coreURL}#${btoa(JSON.stringify({ wasmURL, workerURL }))}`
   });
@@ -52,6 +63,6 @@ self.onmessage = async ({ data: { id, type, data } }) => {
     const transfer = result instanceof Uint8Array ? [result.buffer] : [];
     self.postMessage({ id, type, data: result }, transfer);
   } catch (e) {
-    self.postMessage({ id, type: FFMessageType.ERROR, data: String(e) });
+    self.postMessage({ id, type: FFMessageType.ERROR, data: String(e?.message || e) });
   }
 };
