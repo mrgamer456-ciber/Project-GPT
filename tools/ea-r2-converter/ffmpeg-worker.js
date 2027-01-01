@@ -4,28 +4,17 @@ import { ERROR_UNKNOWN_MESSAGE_TYPE, ERROR_NOT_LOADED, ERROR_IMPORT_FAILURE } fr
 let ffmpeg;
 
 async function load(config = {}) {
-  const coreURL = config.coreURL || CORE_URL;
-  const wasmURL = config.wasmURL || coreURL.replace(/.js(?:#.*)?$/g, ".wasm");
-  const workerURL = config.workerURL || coreURL.replace(/.js(?:#.*)?$/g, ".worker.js");
-
-  // This is a module worker, so importScripts() is unavailable. The FFmpeg
-  // core distributed in the UMD folder has no ESM default export. Import its
-  // source as a module and expose the generated factory on the worker scope.
-  const response = await fetch(coreURL);
-  if (!response.ok) throw new Error(`Não foi possível baixar ffmpeg-core.js: HTTP ${response.status}`);
-  const source = await response.text();
-  const wrappedSource = source + "\n;self.createFFmpegCore = createFFmpegCore;";
-  const coreBlob = new Blob([wrappedSource], { type: "text/javascript" });
-  const coreModuleURL = URL.createObjectURL(coreBlob);
+  let coreURL = config.coreURL || CORE_URL;
+  const wasmURL = config.wasmURL || coreURL.replace(/ffmpeg-core\.js(?:#.*)?$/g, "ffmpeg-core.wasm");
+  const workerURL = config.workerURL || coreURL.replace(/ffmpeg-core\.js(?:#.*)?$/g, "ffmpeg-core.worker.js");
 
   try {
-    await import(/* webpackIgnore: true */ coreModuleURL);
-  } finally {
-    URL.revokeObjectURL(coreModuleURL);
-  }
-
-  if (typeof self.createFFmpegCore !== "function") {
-    throw ERROR_IMPORT_FAILURE;
+    importScripts(coreURL);
+  } catch {
+    // Module workers must load the ESM build of ffmpeg-core.
+    if (coreURL.includes("/umd/")) coreURL = coreURL.replace("/umd/", "/esm/");
+    self.createFFmpegCore = (await import(/* webpackIgnore: true */ coreURL)).default;
+    if (!self.createFFmpegCore) throw ERROR_IMPORT_FAILURE;
   }
 
   ffmpeg = await self.createFFmpegCore({
