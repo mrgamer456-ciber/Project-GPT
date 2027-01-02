@@ -19,75 +19,70 @@ audio{width:100%;margin-top:16px}a{color:#a9c0ff}.pill{display:inline-block;bord
 <main>
 <span class="pill">PROJECT-GPT · LABORATÓRIO DE ÁUDIO</span>
 <h1>🎧 Def Jam ASF → WAV</h1>
-<p>Conversor experimental para arquivos ASF de áudio do <b>Def Jam: Fight for NY (PS2)</b>. A conversão acontece no navegador com o decodificador vgmstream em WebAssembly; o arquivo não é enviado para um servidor.</p>
+<p>Conversor experimental específico para EA-XA v3 de <b>Def Jam: Fight for NY (PS2)</b>. Decodifica quadros PCM e ADPCM no próprio navegador; o arquivo não é enviado para um servidor.</p>
 <label class="drop">Selecione o arquivo ASF<br><input id="file" type="file" accept=".asf,.lasf,.mus,application/octet-stream"></label>
 <button id="convert" disabled>Converter para WAV</button>
 <div id="status" class="status">Carregando o decodificador…</div>
 <audio id="preview" controls hidden></audio>
 <a id="download" hidden>Baixar WAV convertido</a>
-<p class="sub">Dica: teste primeiro com <b>hero_1.asf</b>. O conversor tenta a extensão ASF original e, se necessário, a variante LASF usada por algumas ferramentas para identificar áudio EA. Se o codec desse arquivo não for suportado pelo decodificador, o relatório mostrará o erro em vez de criar um WAV falso.</p>
+<p class="sub">Dica: teste primeiro com <b>hero_1.asf</b>. Este perfil foi ajustado para hero_1.asf: EA-XA v3, estéreo, 36 kHz. Se a estrutura não corresponder, o conversor mostrará um erro em vez de entregar um WAV silencioso.</p>
 </main>
 <script>
 const fileInput=document.getElementById('file'),button=document.getElementById('convert'),status=document.getElementById('status'),preview=document.getElementById('preview'),download=document.getElementById('download');
-let ready=false,logs=[],currentUrl='';
+let currentUrl='';
 function say(t){status.textContent=t}
-function wavInfo(bytes){
- const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
- if(b.length<44||String.fromCharCode(b[0],b[1],b[2],b[3])!=='RIFF'||String.fromCharCode(b[8],b[9],b[10],b[11])!=='WAVE')throw Error('A saída não é um WAV RIFF válido.');
- const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let p=12,fmt=null,data=null;
- while(p+8<=b.length){const id=String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]),n=v.getUint32(p+4,true),start=p+8,end=start+n;if(end>b.length)throw Error('Chunk WAV incompleto.');if(id==='fmt ')fmt=b.slice(start,end);if(id==='data')data=b.slice(start,end);p=end+(n&1);}
- if(!fmt||!data)throw Error('O WAV não contém fmt/data.');
- const f=new DataView(fmt.buffer,fmt.byteOffset,fmt.byteLength),format=f.getUint16(0,true),channels=f.getUint16(2,true),rate=f.getUint32(4,true),bits=f.getUint16(14,true);
- if(!data.length)throw Error('O WAV foi gerado sem amostras de áudio.');
- let peak=0,sum=0,count=0;
- if(format===1||format===3){
-  const step=Math.max(1,Math.ceil(bits/8));
-  for(let i=0;i+step<=data.length;i+=step){let x=0;
-   if(format===3&&bits===32)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,4).getFloat32(0,true));
-   else if(bits===8)x=Math.abs((data[i]-128)/128);
-   else if(bits===16)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,2).getInt16(0,true)/32768);
-   else if(bits===24){let n=data[i]|data[i+1]<<8|data[i+2]<<16;if(n&0x800000)n|=0xff000000;x=Math.abs(n/8388608);}
-   else if(bits===32)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,4).getInt32(0,true)/2147483648);
-   peak=Math.max(peak,x);sum+=x*x;count++;
-  }
+function u32(v,p){return v.getUint32(p,true)}
+function decodeHeroAsf(b){
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength),id=p=>String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]);
+ if(b.length<64||id(0)!=='SCHl')throw Error('Este arquivo não começa com um cabeçalho EA SCHl válido.');
+ const headerSize=u32(v,4);if(headerSize<16||headerSize>b.length)throw Error('Tamanho do cabeçalho SCHl inválido.');
+ let p=12,version=null,channels=null,rate=null,codec=null,sampleCount=null;
+ function patch(){const n=b[p++];if(n===255){if(p+4>b.length)throw Error('Patch estendido incompleto.');const len=v.getUint32(p,false);p+=4+len;return null;}if(n>4){if(p+n>b.length)throw Error('Patch fora do arquivo.');p+=n;return null;}if(p+n>b.length)throw Error('Valor de patch incompleto.');let x=0;for(let i=0;i<n;i++)x=x*256+b[p++];return x;}
+ let ended=false;
+ while(p<headerSize&&!ended){const tag=b[p++];if(tag===0xfc||tag===0xfd)continue;if(tag===0xff){ended=true;break;}
+  if(tag===0x80)version=patch();else if(tag===0x82)channels=patch();else if(tag===0x84)rate=patch();else if(tag===0xa0)codec=patch();else if(tag===0x85)sampleCount=patch();
+  else if([0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f,0x10,0x11,0x12,0x13,0x14,0x15,0x19,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x23,0x24,0x25,0x81,0x83,0x8c,0x8a,0x8b,0x8d,0x8e,0x92,0x93,0x98,0x99,0x9c,0x9d,0x9e,0x9f,0xa1,0xa6,0xa7].includes(tag))patch();
+  else throw Error('Patch EA desconhecido no cabeçalho: 0x'+tag.toString(16));
  }
- return {channels,rate,bits,format,dataBytes:data.length,duration:data.length/(rate*channels*(bits/8)),peak,rms:count?Math.sqrt(sum/count):0};
-}
-fileInput.addEventListener('change',()=>{button.disabled=!(ready&&fileInput.files[0]);preview.hidden=true;download.hidden=true;if(fileInput.files[0])say('Arquivo selecionado: '+fileInput.files[0].name+' ('+(fileInput.files[0].size/1048576).toFixed(2)+' MB). Pronto para converter.');});
-button.addEventListener('click',async()=>{
- const file=fileInput.files[0];if(!file||!ready)return;button.disabled=true;preview.hidden=true;download.hidden=true;logs=[];
- try{
-  say('Lendo '+file.name+'…');const bytes=new Uint8Array(await file.arrayBuffer());
-  const attempts=[file.name.toLowerCase().endsWith('.lasf')?file.name:file.name.replace(/\.[^.]+$/,'')+'.asf',file.name.replace(/\.[^.]+$/,'')+'.lasf'];
-  let result=null,lastError='';
-  for(let i=0;i<attempts.length;i++){
-   const input='/'+attempts[i],output='/hero_1_attempt_'+i+'.wav';
-   try{try{Module.FS.unlink(input)}catch{}try{Module.FS.unlink(output)}catch{}
-    Module.FS.writeFile(input,bytes);
-    say('Tentativa '+(i+1)+' de 2: decodificando como '+attempts[i]+'…');
-    const code=Module.callMain(['-o',output,input]);
-    const wav=Module.FS.readFile(output);
-    const info=wavInfo(wav);
-    if(info.peak<0.000001){lastError='O decodificador criou WAV, mas as amostras ficaram zeradas.';continue;}
-    result={wav:new Uint8Array(wav),info,filename:attempts[i]};break;
-   }catch(e){lastError=(e&&e.message)||String(e);logs.push('Tentativa '+(i+1)+': '+lastError);}
-   finally{try{Module.FS.unlink(input)}catch{}}
+ if(version!==3||channels!==2||rate!==36000||codec!==10)throw Error('Formato diferente do perfil confirmado: esperado EA-XA v3, 2 canais, 36 kHz e codec 0x0A. Detectado: versão '+version+', canais '+channels+', taxa '+rate+', codec '+codec+'.');
+ const blocks=[];let pos=headerSize,total=0;
+ while(pos+8<=b.length){const tag=id(pos),size=u32(v,pos+4);if(size<8||pos+size>b.length)throw Error('Bloco com tamanho inválido no offset '+pos+'.');if(tag==='SCEl')break;if(tag==='SCCl'){pos+=size;continue;}if(tag!=='SCDl'){pos+=size;continue;}
+  if(size<20)throw Error('Bloco SCDl curto demais.');const count=u32(v,pos+8),o0=u32(v,pos+12),o1=u32(v,pos+16);
+  if(!count||count%28!==0)throw Error('Quantidade de amostras inesperada no bloco '+blocks.length+': '+count+'.');
+  const starts=[pos+20+o0,pos+20+o1];if(starts.some(x=>x<pos+20||x>=pos+size))throw Error('Offset de canal inválido no bloco '+blocks.length+'.');
+  blocks.push({pos,size,count,starts});total+=count;pos+=size;
+ }
+ if(!blocks.length||total!==sampleCount)throw Error('A soma das amostras dos blocos ('+total+') não confere com o cabeçalho ('+sampleCount+').');
+ const pcm=new Int16Array(total*2),coef1=[0,240,460,392],coef2=[0,0,-208,-220],hist1=[0,0],hist2=[0,0];let pcmFrames=0,adpcmFrames=0,outSample=0,peak=0;
+ for(const block of blocks){for(let ch=0;ch<2;ch++){let q=block.starts[ch],done=0;while(done<block.count){
+  if(q>=block.pos+block.size)throw Error('Dados do canal '+(ch+1)+' ultrapassam o bloco '+blocks.indexOf(block)+'.');
+  const frame=b[q];
+  if(frame===0xee){if(q+61>block.pos+block.size)throw Error('Quadro PCM truncado.');hist1[ch]=v.getInt16(q+1,false);hist2[ch]=v.getInt16(q+3,false);
+   for(let k=0;k<28;k++){const sample=v.getInt16(q+5+k*2,false),idx=(outSample+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));}
+   q+=61;done+=28;pcmFrames++;
+  }else{const ci=frame>>4,shift=(frame&15)+8;if(ci>3)throw Error('Índice de filtro EA-XA inválido: '+ci+'.');if(q+15>block.pos+block.size)throw Error('Quadro ADPCM truncado.');
+   for(let k=0;k<28;k++){const packed=b[q+1+(k>>1)],nib=(packed>>((k&1)?0:4))&15,signedNib=(nib<<28)>>0;
+    let sample=((signedNib>>shift)+coef1[ci]*hist1[ch]+coef2[ci]*hist2[ch]+128)>>8;sample=Math.max(-32768,Math.min(32767,sample));
+    const idx=(outSample+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));hist2[ch]=hist1[ch];hist1[ch]=sample;}
+   q+=15;done+=28;adpcmFrames++;
   }
-  if(!result)throw Error(lastError||'O vgmstream não conseguiu decodificar esse arquivo. '+logs.slice(-8).join(' | '));
-  const blob=new Blob([result.wav],{type:'audio/wav'});if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(blob);
-  preview.src=currentUrl;preview.hidden=false;download.href=currentUrl;download.download=file.name.replace(/\.[^.]+$/,'')+'.wav';download.textContent='⬇ Baixar '+download.download;download.hidden=false;
-  say('Conversão concluída!\nFormato: '+result.info.channels+' canal(is), '+result.info.rate+' Hz, '+result.info.bits+' bits\nDuração: '+result.info.duration.toFixed(2)+' s\nPico de áudio: '+result.info.peak.toFixed(5)+'\nTamanho WAV: '+(result.wav.length/1048576).toFixed(2)+' MB\n\nOuça no player antes de baixar.');
- }catch(e){say('Não foi possível converter este ASF.\n'+((e&&e.message)||String(e))+(logs.length?'\n\nLog: '+logs.slice(-8).join('\n'):'')+'\n\nO arquivo original continua intacto.');}
- finally{button.disabled=!(ready&&fileInput.files[0]);}
-});
-window.vgmstreamReady=false;
-window.Module={
- noInitialRun:true,noExitRuntime:true,
- print:t=>{logs.push(String(t));console.log('[vgmstream]',t)},
- printErr:t=>{logs.push(String(t));console.warn('[vgmstream]',t)},
- onRuntimeInitialized:()=>{ready=!!(Module.FS&&Module.callMain);window.vgmstreamReady=ready;button.disabled=!(ready&&fileInput.files[0]);say(ready?'Decodificador pronto. Selecione hero_1.asf e toque em Converter.':'O decodificador iniciou sem os recursos necessários.');}
-};
+ }}outSample+=block.count;}
+ if(outSample!==total)throw Error('Contagem final de amostras inconsistente.');if(peak<1)throw Error('A decodificação produziu apenas silêncio; WAV não será criado.');
+ const gain=Math.min(30000/peak,24);if(gain>1.001)for(let i=0;i<pcm.length;i++)pcm[i]=Math.max(-32768,Math.min(32767,Math.round(pcm[i]*gain)));
+ const dataBytes=pcm.length*2,wav=new Uint8Array(44+dataBytes),w=new DataView(wav.buffer),put=(p,s)=>{for(let i=0;i<s.length;i++)wav[p+i]=s.charCodeAt(i);};
+ put(0,'RIFF');w.setUint32(4,36+dataBytes,true);put(8,'WAVE');put(12,'fmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,2,true);w.setUint32(24,36000,true);w.setUint32(28,144000,true);w.setUint16(32,4,true);w.setUint16(34,16,true);put(36,'data');w.setUint32(40,dataBytes,true);
+ for(let i=0;i<pcm.length;i++)w.setInt16(44+i*2,pcm[i],true);
+ return {wav,blocks:blocks.length,samples:total,pcmFrames,adpcmFrames,peakBefore:peak,gain,duration:total/36000};
+}
+fileInput.addEventListener('change',()=>{button.disabled=!fileInput.files[0];preview.hidden=true;download.hidden=true;if(fileInput.files[0])say('Arquivo selecionado: '+fileInput.files[0].name+' ('+(fileInput.files[0].size/1048576).toFixed(2)+' MB). Pronto para converter.');});
+button.addEventListener('click',async()=>{const file=fileInput.files[0];if(!file)return;button.disabled=true;preview.hidden=true;download.hidden=true;try{
+ say('Lendo o arquivo e analisando os blocos EA-XA v3…');const bytes=new Uint8Array(await file.arrayBuffer());say('Decodificando os canais esquerdo e direito. Isso pode levar alguns segundos…');
+ const result=decodeHeroAsf(bytes),blob=new Blob([result.wav],{type:'audio/wav'});if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(blob);
+ preview.src=currentUrl;preview.hidden=false;download.href=currentUrl;download.download=file.name.replace(/\.[^.]+$/,'')+'.wav';download.textContent='⬇ Baixar '+download.download;download.hidden=false;
+ say('Conversão EA-XA v3 concluída!\nBlocos SCDl: '+result.blocks+'\nQuadros PCM: '+result.pcmFrames+'\nQuadros ADPCM: '+result.adpcmFrames+'\nFormato: estéreo, 36.000 Hz, PCM 16-bit\nDuração: '+result.duration.toFixed(2)+' s\nNormalização aplicada: '+result.gain.toFixed(2)+'x\n\nOuça o resultado antes de baixar.');
+ }catch(e){say('Falha na conversão — nenhum WAV silencioso será oferecido.\n'+((e&&e.message)||String(e))+'\n\nO arquivo original continua intacto.');}finally{button.disabled=!fileInput.files[0];}});
+button.disabled=true;say('Decodificador EA-XA v3 carregado. Selecione hero_1.asf para converter.');
 </script>
-<script src="../defjam-mus-converter/wasm/vgmstream-cli.js?v=20270102-asf1" onerror="document.getElementById('status').textContent='Falha ao carregar o decodificador WebAssembly.'"></script>
+
 </body>
 </html>
