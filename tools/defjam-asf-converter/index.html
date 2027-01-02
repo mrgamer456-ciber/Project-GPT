@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Def Jam ASF → WAV | Project-GPT</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:18px;background:radial-gradient(ellipse at 50% -10%,#263d91 0,transparent 48%),linear-gradient(145deg,#02030a,#090d24 58%,#02030a);color:#eaf0ff;font:16px system-ui,sans-serif;display:grid;place-items:center}
+main{width:min(760px,100%);padding:22px;border:1px solid #536b9a;border-radius:20px;background:linear-gradient(145deg,rgba(112,160,225,.23),rgba(22,39,84,.65));box-shadow:0 18px 60px #0008;backdrop-filter:blur(8px)}
+h1{font-size:clamp(25px,6vw,36px);margin:0 0 8px}p{color:#bdcbe6;line-height:1.55}.sub{font-size:13px;color:#9eafd0}
+.drop{display:block;margin:18px 0;padding:22px;text-align:center;border:2px dashed #6b87bd;border-radius:14px;background:#101b35}
+input{max-width:100%;margin-top:12px}button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:12px;background:#7898ff;color:#07132e;font-weight:800;font-size:16px}
+button:disabled{opacity:.45} .status{white-space:pre-wrap;overflow-wrap:anywhere;background:#081225;border:1px solid #2c416b;padding:13px;border-radius:12px;margin-top:14px;min-height:48px}
+audio{width:100%;margin-top:16px}a{color:#a9c0ff}.pill{display:inline-block;border:1px solid #5873a8;border-radius:99px;padding:4px 9px;font-size:12px;color:#c9d8ff}
+</style>
+</head>
+<body>
+<main>
+<span class="pill">PROJECT-GPT · LABORATÓRIO DE ÁUDIO</span>
+<h1>🎧 Def Jam ASF → WAV</h1>
+<p>Conversor experimental para arquivos ASF de áudio do <b>Def Jam: Fight for NY (PS2)</b>. A conversão acontece no navegador com o decodificador vgmstream em WebAssembly; o arquivo não é enviado para um servidor.</p>
+<label class="drop">Selecione o arquivo ASF<br><input id="file" type="file" accept=".asf,.lasf,.mus,application/octet-stream"></label>
+<button id="convert" disabled>Converter para WAV</button>
+<div id="status" class="status">Carregando o decodificador…</div>
+<audio id="preview" controls hidden></audio>
+<a id="download" hidden>Baixar WAV convertido</a>
+<p class="sub">Dica: teste primeiro com <b>hero_1.asf</b>. O conversor tenta a extensão ASF original e, se necessário, a variante LASF usada por algumas ferramentas para identificar áudio EA. Se o codec desse arquivo não for suportado pelo decodificador, o relatório mostrará o erro em vez de criar um WAV falso.</p>
+</main>
+<script>
+const fileInput=document.getElementById('file'),button=document.getElementById('convert'),status=document.getElementById('status'),preview=document.getElementById('preview'),download=document.getElementById('download');
+let ready=false,logs=[],currentUrl='';
+function say(t){status.textContent=t}
+function wavInfo(bytes){
+ const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+ if(b.length<44||String.fromCharCode(b[0],b[1],b[2],b[3])!=='RIFF'||String.fromCharCode(b[8],b[9],b[10],b[11])!=='WAVE')throw Error('A saída não é um WAV RIFF válido.');
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let p=12,fmt=null,data=null;
+ while(p+8<=b.length){const id=String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]),n=v.getUint32(p+4,true),start=p+8,end=start+n;if(end>b.length)throw Error('Chunk WAV incompleto.');if(id==='fmt ')fmt=b.slice(start,end);if(id==='data')data=b.slice(start,end);p=end+(n&1);}
+ if(!fmt||!data)throw Error('O WAV não contém fmt/data.');
+ const f=new DataView(fmt.buffer,fmt.byteOffset,fmt.byteLength),format=f.getUint16(0,true),channels=f.getUint16(2,true),rate=f.getUint32(4,true),bits=f.getUint16(14,true);
+ if(!data.length)throw Error('O WAV foi gerado sem amostras de áudio.');
+ let peak=0,sum=0,count=0;
+ if(format===1||format===3){
+  const step=Math.max(1,Math.ceil(bits/8));
+  for(let i=0;i+step<=data.length;i+=step){let x=0;
+   if(format===3&&bits===32)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,4).getFloat32(0,true));
+   else if(bits===8)x=Math.abs((data[i]-128)/128);
+   else if(bits===16)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,2).getInt16(0,true)/32768);
+   else if(bits===24){let n=data[i]|data[i+1]<<8|data[i+2]<<16;if(n&0x800000)n|=0xff000000;x=Math.abs(n/8388608);}
+   else if(bits===32)x=Math.abs(new DataView(data.buffer,data.byteOffset+i,4).getInt32(0,true)/2147483648);
+   peak=Math.max(peak,x);sum+=x*x;count++;
+  }
+ }
+ return {channels,rate,bits,format,dataBytes:data.length,duration:data.length/(rate*channels*(bits/8)),peak,rms:count?Math.sqrt(sum/count):0};
+}
+fileInput.addEventListener('change',()=>{button.disabled=!(ready&&fileInput.files[0]);preview.hidden=true;download.hidden=true;if(fileInput.files[0])say('Arquivo selecionado: '+fileInput.files[0].name+' ('+(fileInput.files[0].size/1048576).toFixed(2)+' MB). Pronto para converter.');});
+button.addEventListener('click',async()=>{
+ const file=fileInput.files[0];if(!file||!ready)return;button.disabled=true;preview.hidden=true;download.hidden=true;logs=[];
+ try{
+  say('Lendo '+file.name+'…');const bytes=new Uint8Array(await file.arrayBuffer());
+  const attempts=[file.name.toLowerCase().endsWith('.lasf')?file.name:file.name.replace(/\.[^.]+$/,'')+'.asf',file.name.replace(/\.[^.]+$/,'')+'.lasf'];
+  let result=null,lastError='';
+  for(let i=0;i<attempts.length;i++){
+   const input='/'+attempts[i],output='/hero_1_attempt_'+i+'.wav';
+   try{try{Module.FS.unlink(input)}catch{}try{Module.FS.unlink(output)}catch{}
+    Module.FS.writeFile(input,bytes);
+    say('Tentativa '+(i+1)+' de 2: decodificando como '+attempts[i]+'…');
+    const code=Module.callMain(['-o',output,input]);
+    const wav=Module.FS.readFile(output);
+    const info=wavInfo(wav);
+    if(info.peak<0.000001){lastError='O decodificador criou WAV, mas as amostras ficaram zeradas.';continue;}
+    result={wav:new Uint8Array(wav),info,filename:attempts[i]};break;
+   }catch(e){lastError=(e&&e.message)||String(e);logs.push('Tentativa '+(i+1)+': '+lastError);}
+   finally{try{Module.FS.unlink(input)}catch{}}
+  }
+  if(!result)throw Error(lastError||'O vgmstream não conseguiu decodificar esse arquivo. '+logs.slice(-8).join(' | '));
+  const blob=new Blob([result.wav],{type:'audio/wav'});if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(blob);
+  preview.src=currentUrl;preview.hidden=false;download.href=currentUrl;download.download=file.name.replace(/\.[^.]+$/,'')+'.wav';download.textContent='⬇ Baixar '+download.download;download.hidden=false;
+  say('Conversão concluída!\nFormato: '+result.info.channels+' canal(is), '+result.info.rate+' Hz, '+result.info.bits+' bits\nDuração: '+result.info.duration.toFixed(2)+' s\nPico de áudio: '+result.info.peak.toFixed(5)+'\nTamanho WAV: '+(result.wav.length/1048576).toFixed(2)+' MB\n\nOuça no player antes de baixar.');
+ }catch(e){say('Não foi possível converter este ASF.\n'+((e&&e.message)||String(e))+(logs.length?'\n\nLog: '+logs.slice(-8).join('\n'):'')+'\n\nO arquivo original continua intacto.');}
+ finally{button.disabled=!(ready&&fileInput.files[0]);}
+});
+window.vgmstreamReady=false;
+window.Module={
+ noInitialRun:true,noExitRuntime:true,
+ print:t=>{logs.push(String(t));console.log('[vgmstream]',t)},
+ printErr:t=>{logs.push(String(t));console.warn('[vgmstream]',t)},
+ onRuntimeInitialized:()=>{ready=!!(Module.FS&&Module.callMain);window.vgmstreamReady=ready;button.disabled=!(ready&&fileInput.files[0]);say(ready?'Decodificador pronto. Selecione hero_1.asf e toque em Converter.':'O decodificador iniciou sem os recursos necessários.');}
+};
+</script>
+<script src="../defjam-mus-converter/wasm/vgmstream-cli.js?v=20270102-asf1" onerror="document.getElementById('status').textContent='Falha ao carregar o decodificador WebAssembly.'"></script>
+</body>
+</html>
