@@ -48,7 +48,7 @@ function decodeHeroAsf(b){
  const blocks=[];let pos=headerSize,total=0;
  while(pos+8<=b.length){const tag=id(pos),size=u32(v,pos+4);if(size<8||pos+size>b.length)throw Error('Bloco com tamanho inválido no offset '+pos+'.');if(tag==='SCEl')break;if(tag==='SCCl'){pos+=size;continue;}if(tag!=='SCDl'){pos+=size;continue;}
   if(size<20)throw Error('Bloco SCDl curto demais.');const count=u32(v,pos+8),o0=u32(v,pos+12),o1=u32(v,pos+16);
-  if(!count||count%28!==0)throw Error('Quantidade de amostras inesperada no bloco '+blocks.length+': '+count+'.');
+  if(!count)throw Error('Bloco SCDl sem amostras.');
   const starts=[pos+20+o0,pos+20+o1];if(starts.some(x=>x<pos+20||x>=pos+size))throw Error('Offset de canal inválido no bloco '+blocks.length+'.');
   blocks.push({pos,size,count,starts});total+=count;pos+=size;
  }
@@ -58,13 +58,13 @@ function decodeHeroAsf(b){
   if(q>=block.pos+block.size)throw Error('Dados do canal '+(ch+1)+' ultrapassam o bloco '+blocks.indexOf(block)+'.');
   const frame=b[q];
   if(frame===0xee){if(q+61>block.pos+block.size)throw Error('Quadro PCM truncado.');hist1[ch]=v.getInt16(q+1,false);hist2[ch]=v.getInt16(q+3,false);
-   for(let k=0;k<28;k++){const sample=v.getInt16(q+5+k*2,false),idx=(outSample+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));}
-   q+=61;done+=28;pcmFrames++;
+   const frameSamples=Math.min(28,block.count-done);for(let k=0;k<frameSamples;k++){const sample=v.getInt16(q+5+k*2,false),idx=(outSample+done+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));}
+   q+=61;done+=frameSamples;pcmFrames++;
   }else{const ci=frame>>4,shift=(frame&15)+8;if(ci>3)throw Error('Índice de filtro EA-XA inválido: '+ci+'.');if(q+15>block.pos+block.size)throw Error('Quadro ADPCM truncado.');
-   for(let k=0;k<28;k++){const packed=b[q+1+(k>>1)],nib=(packed>>((k&1)?0:4))&15,signedNib=(nib<<28)>>0;
+   const frameSamples=Math.min(28,block.count-done);for(let k=0;k<frameSamples;k++){const packed=b[q+1+(k>>1)],nib=(packed>>((k&1)?0:4))&15,signedNib=(nib<<28)>>0;
     let sample=((signedNib>>shift)+coef1[ci]*hist1[ch]+coef2[ci]*hist2[ch]+128)>>8;sample=Math.max(-32768,Math.min(32767,sample));
-    const idx=(outSample+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));hist2[ch]=hist1[ch];hist1[ch]=sample;}
-   q+=15;done+=28;adpcmFrames++;
+    const idx=(outSample+done+k)*2+ch;pcm[idx]=sample;peak=Math.max(peak,Math.abs(sample));hist2[ch]=hist1[ch];hist1[ch]=sample;}
+   q+=15;done+=frameSamples;adpcmFrames++;
   }
  }}outSample+=block.count;}
  if(outSample!==total)throw Error('Contagem final de amostras inconsistente.');if(peak<1)throw Error('A decodificação produziu apenas silêncio; WAV não será criado.');
